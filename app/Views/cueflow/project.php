@@ -38,10 +38,13 @@ button.small{padding:3px 8px;font-size:12px}
 button:disabled{opacity:.45;cursor:not-allowed}
 input,select,textarea{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px;font:inherit;font-size:13px}
 .layout{flex:1;display:flex;min-height:0}
-aside{width:190px;background:#0c1430;border-right:1px solid var(--border);padding:12px 8px;flex:none;overflow:auto}
-aside a{display:block;padding:8px 12px;border-radius:8px;color:var(--muted);margin-bottom:2px;font-size:14px}
+aside{width:64px;background:#0c1430;border-right:1px solid var(--border);padding:12px 6px;flex:none;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:4px}
+aside a{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;color:var(--muted);position:relative}
+aside a svg{width:20px;height:20px}
 aside a:hover{background:var(--panel2);color:var(--text)}
-aside a.active{background:var(--cyan);color:#fff;font-weight:600}
+aside a.active{background:var(--cyan);color:#fff}
+aside a .tip{position:absolute;left:56px;top:50%;transform:translateY(-50%);background:var(--panel2);border:1px solid var(--border);color:var(--text);font-size:12px;padding:4px 10px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:60}
+aside a:hover .tip{opacity:1}
 main{flex:1;overflow:auto;padding:18px;min-width:0}
 .statusbar{flex:none;display:flex;gap:18px;padding:6px 20px;background:#0c1430;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px}
@@ -76,8 +79,23 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 </header>
 <div class="layout">
     <aside>
-        <?php foreach ($PAGES as $k => $label): ?>
-        <a href="/project?id=<?= (int)$project['id'] ?>&page=<?= $k ?>" class="<?= $k === $page ? 'active' : '' ?>"><?= $label ?></a>
+        <?php
+        $ICONS = [
+            'scaletta' => '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+            'scene'    => '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20" stroke-width="2"/><path d="m6 4 3 4M11 4l3 4M16 4l3 4"/>',
+            'library'  => '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+            'screens'  => '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+            'gobbo'    => '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+            'regia'    => '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+            'verify'   => '<path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><polyline points="22 4 12 14.01 9 11.01"/>',
+            'log'      => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+            'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        ];
+        foreach ($PAGES as $k => $label): ?>
+        <a href="/project?id=<?= (int)$project['id'] ?>&page=<?= $k ?>" class="<?= $k === $page ? 'active' : '' ?>">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><?= $ICONS[$k] ?? '' ?></svg>
+            <span class="tip"><?= $label ?></span>
+        </a>
         <?php endforeach; ?>
     </aside>
     <main id="page" data-page="<?= htmlspecialchars($page) ?>" data-project="<?= (int)$project['id'] ?>" data-scene="<?= (int)$sceneId ?>"></main>

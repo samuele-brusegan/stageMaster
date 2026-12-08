@@ -31,7 +31,7 @@ video,img{width:100%;height:100%;object-fit:contain}
 </style>
 </head>
 <body>
-<div id="simBanner">⚠ SIMULAZIONE — nessun segnale reale in uscita</div>
+<div id="simBanner"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> SIMULAZIONE — nessun segnale reale in uscita</div>
 <div id="stage"><div id="neutral">Nessun contenuto</div></div>
 <div id="gobbo"></div>
 <div id="badge"></div>

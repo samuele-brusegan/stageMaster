@@ -6,6 +6,37 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const fmtT = s => { s = Math.max(0, Math.round(s)); const h = String(Math.floor(s / 3600)).padStart(2, '0'), m = String(Math.floor(s % 3600 / 60)).padStart(2, '0'), x = String(s % 60).padStart(2, '0'); return `${h}:${m}:${x}`; };
 const fmtTShort = s => { s = Math.max(0, Math.round(s)); const m = String(Math.floor(s / 60)).padStart(2, '0'), x = String(s % 60).padStart(2, '0'); return `${m}:${x}`; };
 
+/* ---- icone SVG (stile stroke, 24x24) ---- */
+const ICONS = {
+    play: '<polygon points="7 4 20 12 7 20 7 4" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
+    stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/>',
+    skip: '<polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><rect x="16" y="4" width="3" height="16" fill="currentColor" stroke="none"/>',
+    skipback: '<polygon points="19 4 9 12 19 20 19 4" fill="currentColor" stroke="none"/><rect x="5" y="4" width="3" height="16" fill="currentColor" stroke="none"/>',
+    blackscreen: '<rect x="3" y="4" width="18" height="14" rx="2"/><line x1="9" y1="21" x2="15" y2="21"/>',
+    message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    contrast: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/>',
+    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"/>',
+    mute: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none"/><line x1="15" y1="9" x2="21" y2="15"/><line x1="21" y1="9" x2="15" y2="15"/>',
+    up: '<polyline points="18 15 12 9 6 15"/>',
+    down: '<polyline points="6 9 12 15 18 9"/>',
+    plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+    x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+    film: '<rect x="2" y="3" width="20" height="18" rx="2"/><line x1="7" y1="3" x2="7" y2="21"/><line x1="17" y1="3" x2="17" y2="21"/><line x1="2" y1="8" x2="7" y2="8"/><line x1="2" y1="16" x2="7" y2="16"/><line x1="17" y1="8" x2="22" y2="8"/><line x1="17" y1="16" x2="22" y2="16"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+    audio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    chevdown: '<polyline points="6 9 12 15 18 9"/>',
+};
+function icon(n, sz) {
+    sz = sz || 14;
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;flex:none">${ICONS[n] || ''}</svg>`;
+}
+
 async function api(url, data) {
     const opt = data !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : undefined;
     const r = await fetch(url, opt);
@@ -67,8 +98,8 @@ async function initScaletta() {
         <span id="scDur" class="badge"></span>
         <div class="spacer" style="flex:1"></div>
         <button onclick="scAdd('scene')">+ Scena</button>
-        <button onclick="scAddMenu(event)">+ Elemento ▾</button>
-        <button onclick="location.href='/project?id=${CF.projectId}&page=regia'">▶ Inizia spettacolo</button>
+        <button onclick="scAddMenu(event)">+ Elemento ${icon('chevdown',12)}</button>
+        <button onclick="location.href='/project?id=${CF.projectId}&page=regia'">${icon('play')} Inizia spettacolo</button>
         <button onclick="scSave()" class="primary">Salva</button>
     </div>
     <div id="scAddMenu" class="hidden" style="position:absolute;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px;z-index:20">
@@ -111,7 +142,7 @@ function renderScaletta() {
         const color = it.tipo === 'scene' ? (CF.scenes.find(s => s.id == it.scene_id)?.colore || '#3d8bfd') : '#8a6d3b';
         const label = it.tipo === 'scene' ? (it.scene_nome || CF.scenes.find(s => s.id == it.scene_id)?.nome || '?') : scTipoLabel(it.tipo);
         html += `<div class="sc-item" data-id="${it.id}" style="position:absolute;top:${30 + i * 34}px;left:${eff * SC_ZOOM}px;width:${w}px;height:28px;background:${color};border-radius:5px;padding:3px 7px;font-size:12px;overflow:hidden;white-space:nowrap;cursor:grab;user-select:none;border:1px solid rgba(0,0,0,.3)" title="${esc(label)} • ${fmtT(eff)} → ${fmtT(eff + dur)}">
-            ${esc(label)}${it.priorita === 'alta' ? ' ▲' : ''}${it.durata_sec === null && it.tipo !== 'manual_pause' ? ' ∞' : ''}
+            ${esc(label)}${it.priorita === 'alta' ? ' ' + icon('up',9) : ''}${it.durata_sec === null && it.tipo !== 'manual_pause' ? ' ∞' : ''}
         </div>`;
     });
     html += `</div>`;
@@ -306,11 +337,11 @@ async function initSceneEditor(sceneId) {
     ED = { scene: s.data, library: lib.data || [] };
     page.innerHTML = `
     <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-        <button onclick="location.href='/project?id=${CF.projectId}&page=scene'">← Scene</button>
+        <button onclick="location.href='/project?id=${CF.projectId}&page=scene'">${icon('back')} Scene</button>
         <h2 style="font-size:16px">${esc(ED.scene.nome)}</h2>
         <span id="edDur" class="badge"></span>
         <div class="spacer" style="flex:1"></div>
-        <button onclick="edAddMenu(event)">+ Aggiungi ▾</button>
+        <button onclick="edAddMenu(event)">+ Aggiungi ${icon('chevdown',12)}</button>
         <button onclick="edSave()" class="primary">Salva scena</button>
     </div>
     <div id="edAddMenu" class="hidden" style="position:absolute;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:6px;z-index:20">
@@ -381,13 +412,13 @@ function renderSceneEditor() {
 }
 
 function edItemLabel(it) {
-    if (it.tipo === 'delay') return '⏱ ' + fmtTShort(it.durata_sec || 0);
-    if (it.tipo === 'note') return '📝 ' + (it.config?.text || 'Nota').slice(0, 18);
-    if (it.tipo === 'screensaver') return '🖼 Salvaschermo';
-    if (it.tipo === 'clock') return '🕐 Orologio';
-    if (it.tipo === 'gobbo') return '📜 Gobbo';
+    if (it.tipo === 'delay') return fmtTShort(it.durata_sec || 0);
+    if (it.tipo === 'note') return (it.config?.text || 'Nota').slice(0, 22);
+    if (it.tipo === 'screensaver') return 'Salvaschermo';
+    if (it.tipo === 'clock') return 'Orologio';
+    if (it.tipo === 'gobbo') return 'Gobbo';
     const f = (it.file_path || '').split('/').pop() || it.tipo;
-    return `${({ video: '🎬', image: '🖼', audio: '🔊' })[it.tipo] || ''} ${f}`.slice(0, 26);
+    return `${f}`.slice(0, 30);
 }
 
 function edDrag(e, idx) {
@@ -541,7 +572,7 @@ function renderLib() {
         <td style="font-size:11px;color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis">${esc(m.file_path)}</td>
         <td>${m.file_size ? (m.file_size / 1048576).toFixed(1) + ' MB' : '—'}</td>
         <td>${m.exists === false ? '<span class="badge err">mancante</span>' : '<span class="badge ok">ok</span>'}</td>
-        <td><button class="small danger" onclick="libDelete(${m.id})">✕</button></td></tr>`).join('')
+        <td><button class="small danger" onclick="libDelete(${m.id})">${icon('x')}</button></td></tr>`).join('')
         || '<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:30px">Libreria vuota</td></tr>';
 }
 async function libRegister() {
@@ -782,30 +813,30 @@ const SIM = new URLSearchParams(location.search).get('sim') === '1';
 async function initRegia() {
     const page = $('#page');
     page.innerHTML = `
-    ${SIM ? '<div class="card" style="border-color:var(--yellow);margin-bottom:12px;color:var(--yellow)">⚠ MODALITÀ SIMULAZIONE — la Scaletta scorre senza inviare nulla alle uscite reali</div>' : ''}
+    ${SIM ? '<div class="card" style="border-color:var(--yellow);margin-bottom:12px;color:var(--yellow)">' + icon('alert',16) + ' MODALITÀ SIMULAZIONE — la Scaletta scorre senza inviare nulla alle uscite reali</div>' : ''}
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-        <button id="btnStart" class="primary" onclick="regStart()">${SIM ? '▶ Avvia simulazione' : '▶ Avvia'}</button>
-        <button id="btnPause" style="background:var(--orange);border-color:var(--orange);color:#1a1000;font-weight:700" onclick="regCmd('pause')">⏸ Pausa</button>
-        <button id="btnResume" class="hidden" style="background:var(--orange);border-color:var(--orange);color:#1a1000;font-weight:700" onclick="regCmd('resume')">⏵ Riprendi</button>
-        <button id="btnProsegui" class="hidden" style="background:var(--green);border-color:var(--green);color:#0a1f05;font-weight:700" onclick="regCmd('prosegui')">⏭ Prosegui</button>
-        <button id="btnBlack" style="background:#232a3f;border-color:#3a4568;color:#dfe5f2;font-weight:600" onclick="regCmd('black_screen',{on:!REG?.black_screen})">⬛ Black Screen</button>
-        <button id="btnStop" class="danger" onclick="regStop()">■ Stop</button>
+        <button id="btnStart" class="primary" onclick="regStart()">${icon('play')} ${SIM ? 'Avvia simulazione' : 'Avvia'}</button>
+        <button id="btnPause" style="background:var(--orange);border-color:var(--orange);color:#1a1000;font-weight:700" onclick="regCmd('pause')">${icon('pause')} Pausa</button>
+        <button id="btnResume" class="hidden" style="background:var(--orange);border-color:var(--orange);color:#1a1000;font-weight:700" onclick="regCmd('resume')">${icon('play')} Riprendi</button>
+        <button id="btnProsegui" class="hidden" style="background:var(--green);border-color:var(--green);color:#0a1f05;font-weight:700" onclick="regCmd('prosegui')">${icon('skip')} Prosegui</button>
+        <button id="btnBlack" style="background:#232a3f;border-color:#3a4568;color:#dfe5f2;font-weight:600" onclick="regCmd('black_screen',{on:!REG?.black_screen})">${icon('blackscreen')} Black Screen</button>
+        <button id="btnStop" class="danger" onclick="regStop()">${icon('stop')} Stop</button>
         <div class="spacer" style="flex:1"></div>
         <span id="regPos" style="font-variant-numeric:tabular-nums;color:var(--muted)"></span>
     </div>
-    <div style="display:grid;grid-template-columns:230px 1fr 300px;gap:12px;min-height:0">
-        <div class="card" style="padding:10px;overflow:auto"><h3 style="font-size:14px;margin-bottom:8px;font-weight:700">scene</h3><div id="regScenes"></div></div>
+    <div style="display:grid;grid-template-columns:250px 1fr 300px;gap:12px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+            <div class="card" style="padding:10px;overflow:auto;flex:1"><h3 style="font-size:14px;margin-bottom:8px;font-weight:700">scene</h3><div id="regScenes"></div></div>
+            <div class="card" style="padding:10px;overflow:auto;max-height:220px"><h3 style="font-size:14px;margin-bottom:8px;font-weight:700">note</h3><div id="regNotes" style="font-size:13px"></div></div>
+        </div>
         <div>
             <div id="regScreens" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px"></div>
             <div id="regCtx" style="margin-top:10px"></div>
         </div>
         <div class="card" style="padding:10px;display:flex;flex-direction:column;min-height:0">
-            <div style="display:flex;gap:4px;margin-bottom:8px">
-                <button class="small" id="tabNotes" onclick="regTab('notes')">Promemoria</button>
-                <button class="small" id="tabWarn" onclick="regTab('warn')">Avvisi</button>
-                <button class="small" id="tabLog" onclick="regTab('log')">Registro</button>
-            </div>
-            <div id="regPanel" style="flex:1;overflow:auto;font-size:13px"></div>
+            <h3 style="font-size:14px;margin-bottom:8px;font-weight:700">log ed errori</h3>
+            <div id="regLogLive" style="flex:1;overflow:auto;font-size:12px"></div>
+            <div style="font-size:11px;color:var(--muted);margin-top:6px"><a href="/project?id=${CF.projectId}&page=log">registro completo</a></div>
         </div>
     </div>
     <div class="card" style="margin-top:12px;padding:10px"><h3 style="font-size:14px;margin-bottom:8px;font-weight:700">timeline</h3><div id="regTimeline" style="position:relative;height:120px;overflow:hidden"></div></div>`;
@@ -851,7 +882,7 @@ function renderRegia(st) {
         const hasAudio = (s.items || []).some(i => i.tipo === 'audio' || (i.tipo === 'video' && i.config?.use_embedded_audio));
         const bg = s.colore || '#3d8bfd';
         return `<button class="small regscene" style="display:block;width:100%;text-align:left;margin-bottom:6px;background:${bg};border-color:rgba(0,0,0,.35);color:#0d0d0d;border-radius:8px;padding:7px 10px;${active ? 'outline:2px solid #fff;outline-offset:1px' : ''}" onclick="regSceneStart(${s.id})">
-            <b style="font-size:13px">▶ ${esc(s.nome)}</b> ${stt}<div style="font-size:10px;font-family:ui-monospace,monospace;color:rgba(0,0,0,.75);margin-top:2px">${s.items?.length || 0} contenuti • ${esc(screensUsed)}${hasAudio ? ' • audio' : ''} • ${s.durata ? fmtT(s.durata) : 'durata n.d.'}</div></button>`;
+            <b style="font-size:13px">${icon('play',11)} ${esc(s.nome)}</b> ${stt}<div style="font-size:10px;font-family:ui-monospace,monospace;color:rgba(0,0,0,.75);margin-top:2px">${s.items?.length || 0} contenuti • ${esc(screensUsed)}${hasAudio ? ' • audio' : ''} • ${s.durata ? fmtT(s.durata) : 'durata n.d.'}</div></button>`;
     }).join('');
     // screens
     $('#regScreens').innerHTML = (st.screens || []).map(sc => {
@@ -871,12 +902,12 @@ function renderRegia(st) {
         return `<div class="card" style="padding:10px;position:relative">
             <div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>${esc(sc.nome)}</b>
             <span style="display:flex;gap:4px">
-                <button class="small" onclick="regScreenMsg(${sc.id})" title="Messaggio di testo">💬</button>
-                <button class="small" onclick="regScreenBlack(${sc.id},${sc.blackout ? 0 : 1})" title="Oscura">${sc.blackout ? '◐' : '⬛'}</button>
+                <button class="small" onclick="regScreenMsg(${sc.id})" title="Messaggio di testo">${icon('message')}</button>
+                <button class="small" onclick="regScreenBlack(${sc.id},${sc.blackout ? 0 : 1})" title="Oscura">${icon(sc.blackout ? 'contrast' : 'blackscreen')}</button>
             </span></div>
             <div style="position:relative">${preview}${bs}</div>
             <div style="margin-top:6px;font-size:12px">${occ ? esc(occ.label || occ.item_tipo || '') + susp : '<span style="color:var(--muted)">Nessun contenuto</span>'}
-                <a href="/project/output?project_id=${CF.projectId}&screen_id=${sc.id}" target="_blank" style="font-size:10px;margin-left:6px">aprire uscita ↗</a></div>
+                <a href="/project/output?project_id=${CF.projectId}&screen_id=${sc.id}" target="_blank" style="font-size:10px;margin-left:6px">apri uscita ${icon('external',10)}</a></div>
             ${sc.queue?.length ? `<div style="font-size:11px;color:var(--yellow);margin-top:2px">In attesa: ${sc.queue.map(q => esc(q.label)).join(', ')}</div>` : ''}
             ${sc.suspended ? `<div style="font-size:11px;color:var(--yellow)">Sospeso: ${esc(sc.suspended.label || '')}</div>` : ''}
         </div>`;
@@ -904,25 +935,30 @@ function regScreenMsg(id) {
     regCmd('message', { screen_id: id, text, stile });
 }
 function regScreenBlack(id, on) { regCmd('screen_blackout', { screen_id: id, on: !!on }); }
-function regTab(t) { REG.tab = t; renderRegPanel(REG.state); }
-function renderRegPanel(st) {
-    const p = $('#regPanel'); if (!p) return;
+
+async function renderRegPanel(st) {
     const notes = (st.notifications || []).filter(n => n.kind === 'note');
     const confirms = (st.notifications || []).filter(n => n.kind === 'confirm');
-    const warns = [];
-    (st.screens || []).forEach(s => { if (s.queue?.length) warns.push(`${s.nome}: in attesa — ${s.queue.map(q => q.label).join(', ')}`); });
-    let html = '';
-    if (REG.tab === 'notes') {
-        html = notes.concat(confirms).map(n => `<div style="padding:8px;border:1px solid ${n.require_confirm ? 'var(--yellow)' : 'var(--border)'};border-radius:6px;margin-bottom:6px">
-            <div>${esc(n.text)}</div><div style="font-size:11px;color:var(--muted);margin-top:4px">${n.scene_label ? 'Scena: ' + esc(n.scene_label) + ' • ' : ''}${n.require_confirm ? 'richiede conferma' : ''}</div>
-            ${n.require_confirm ? `<button class="small" style="margin-top:6px" onclick="noteRead('${n.id}')">Letto</button>` : ''}</div>`).join('')
-            || '<div style="color:var(--muted)">Nessun promemoria</div>';
-    } else if (REG.tab === 'warn') {
-        html = warns.map(w => `<div style="padding:8px;border-left:3px solid var(--yellow);margin-bottom:6px">${esc(w)}</div>`).join('') || '<div style="color:var(--muted)">Nessun avviso</div>';
-    } else {
-        html = '<div style="color:var(--muted);font-size:12px">Le ultime azioni sono nel <a href="/project?id=' + CF.projectId + '&page=log">registro eventi</a>.</div>';
+    const pn = $('#regNotes');
+    if (pn) pn.innerHTML = notes.concat(confirms).map(n => `<div style="padding:8px;border:1px solid ${n.require_confirm ? 'var(--yellow)' : 'var(--border)'};border-radius:8px;margin-bottom:6px;background:var(--panel2)">
+        <div>${esc(n.text)}</div><div style="font-size:11px;color:var(--accent);margin-top:4px;font-variant-numeric:tabular-nums">${n.scene_label ? esc(n.scene_label) : ''}${n.require_confirm ? ' — richiede conferma' : ''}</div>
+        ${n.require_confirm ? `<button class="small" style="margin-top:6px" onclick="noteRead('${n.id}')">Letto</button>` : ''}</div>`).join('')
+        || '<div style="color:var(--muted)">Nessuna nota</div>';
+    const pl = $('#regLogLive');
+    if (pl) {
+        const warns = [];
+        (st.screens || []).forEach(sc => { if (sc.queue?.length) warns.push(`${sc.nome}: in attesa — ${sc.queue.map(q => q.label).join(', ')}`); });
+        const whtml = warns.map(w => `<div style="padding:6px 8px;border-left:3px solid var(--yellow);margin-bottom:6px;color:var(--yellow)">${esc(w)}</div>`).join('');
+        if (!REG._logCache) REG._logCache = { ts: 0, html: '' };
+        if (Date.now() - REG._logCache.ts > 3000) {
+            REG._logCache.ts = Date.now();
+            api(`/api/cueflow/log?project_id=${CF.projectId}`).then(r => {
+                REG._logCache.html = (r.data || []).slice(0, 12).map(e => `<div style="padding:3px 0;border-bottom:1px solid var(--border)"><span style="color:var(--muted);font-variant-numeric:tabular-nums">${esc((e.ts || '').slice(11, 19))}</span> <span class="badge ${e.tipo === 'conflitto' || e.tipo === 'avviso' ? 'warn' : 'info'}" style="font-size:9px">${esc(e.tipo)}</span> ${esc(e.descrizione)}</div>`).join('');
+                const pl2 = $('#regLogLive'); if (pl2) pl2.innerHTML = whtml + REG._logCache.html || '<div style="color:var(--muted)">Nessun evento</div>';
+            });
+        }
+        pl.innerHTML = whtml + REG._logCache.html || '<div style="color:var(--muted)">Nessun evento</div>';
     }
-    p.innerHTML = html;
 }
 async function noteRead(id) { await api('/api/cueflow/notifications/read', { project_id: CF.projectId, id }); regPoll(); }
 function renderRegTimeline(st) {
@@ -943,21 +979,21 @@ function renderRegCtx(st) {
         <b>Audio</b>: ${aud ? esc(aud.label || aud.file_path || '') + ` <span class="badge">${aud.state}</span>` : 'silenzio'}
         ${aud ? `<button class="small" style="margin-left:8px" onclick="regAudioStop()">Ferma</button>` : ''}
         <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
-            <span title="Volume">🔊</span>
+            <span title="Volume">${icon('volume',16)}</span>
             <input type="range" min="0" max="1" step="0.05" value="${ctrl.muted ? 0 : ctrl.volume}" style="flex:1" oninput="regAudioVol(this.value)">
-            <button class="small" onclick="regAudioMute()">${ctrl.muted ? '🔇' : '🔈'}</button>
+            <button class="small" onclick="regAudioMute()">${icon(ctrl.muted ? 'mute' : 'volume')}</button>
         </div>`;
     if (gob) {
         html += `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
             <b>Gobbo</b>: ${esc(gob.label || 'attivo')} ${gob.scroll_paused ? '<span class="badge warn">in pausa</span>' : ''} ${gob.hidden ? '<span class="badge">nascosto</span>' : ''}
             <div style="font-size:11px;color:var(--muted);margin:4px 0">scorrimento ${Math.round(gob.scroll_pos || 0)}px • ${Math.round(gob.scroll_speed || 0)}px/s</div>
             <div style="display:flex;gap:4px;flex-wrap:wrap">
-                <button class="small" onclick="regGobbo('up')" title="Su (freccia su)">▲</button>
-                <button class="small" onclick="regGobbo('down')" title="Giù (freccia giù)">▼</button>
-                <button class="small" onclick="regGobbo('pause')" title="Pausa scorrimento (spazio)">⏸</button>
-                <button class="small" onclick="regGobbo('reset')" title="Riavvolgi">⏮</button>
-                <button class="small" onclick="regGobbo('speed',-10)">−</button>
-                <button class="small" onclick="regGobbo('speed',+10)">+</button>
+                <button class="small" onclick="regGobbo('up')" title="Su (freccia su)">${icon('up')}</button>
+                <button class="small" onclick="regGobbo('down')" title="Giù (freccia giù)">${icon('down')}</button>
+                <button class="small" onclick="regGobbo('pause')" title="Pausa scorrimento (spazio)">${icon('pause')}</button>
+                <button class="small" onclick="regGobbo('reset')" title="Riavvolgi">${icon('skipback')}</button>
+                <button class="small" onclick="regGobbo('speed',-10)">${icon('minus')}</button>
+                <button class="small" onclick="regGobbo('speed',+10)">${icon('plus')}</button>
             </div></div>`;
     } else {
         html += `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;color:var(--muted)"><b>Gobbo</b>: inattivo</div>`;

@@ -111,7 +111,7 @@ function gobboHtml(occ) {
     const testo = t?.testo || '(gobbo senza testo)';
     const st = gobboStyle(occ);
     const scroll = (occ.scroll_pos ?? 0);
-    const paused = occ.scroll_paused ? '⏸ ' : '';
+    const paused = occ.scroll_paused ? '[pausa] ' : '';
     return `<div id="gobbo" style="background:${st.background}">
         <div class="gtext" id="gobboText" style="font-size:${st.fontSize};color:${st.color};text-align:${st.align};transform:translateY(${-scroll}px)">${esc(testo)}</div>
         <div style="position:absolute;bottom:6px;right:10px;color:#888;font-size:11px">${paused}gobbo</div>

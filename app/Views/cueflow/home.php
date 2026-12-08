@@ -39,7 +39,14 @@ h2.section{font-size:20px;font-weight:800;margin:26px 0 14px;letter-spacing:-.3p
 .badge.ok{color:var(--green);border-color:var(--green)}
 .badge.warn{color:var(--yellow);border-color:var(--yellow)}
 .card .menu{flex:none}
-.card .menu select{font-size:12px;padding:2px 4px;border:none;background:transparent;cursor:pointer;font-size:16px;color:var(--muted)}
+.card .menu{position:relative}
+.card .menu .kebab{border:none;background:transparent;padding:2px 4px;color:var(--muted);display:flex}
+.card .menu .kebab:hover{color:var(--text)}
+.card .menu .drop{position:absolute;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(13,19,48,.14);padding:4px;min-width:130px;display:none;z-index:30}
+.card .menu .drop.open{display:block}
+.card .menu .drop div{padding:7px 12px;border-radius:6px;font-size:13px;cursor:pointer}
+.card .menu .drop div:hover{background:var(--panel2)}
+button svg{vertical-align:-2px}
 .recents{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .recents .card .thumb{height:110px}
 .modal-bg{position:fixed;inset:0;background:rgba(13,19,48,.45);display:none;align-items:center;justify-content:center;z-index:50}
@@ -61,8 +68,8 @@ h2.section{font-size:20px;font-weight:800;margin:26px 0 14px;letter-spacing:-.3p
     </span>
     <div class="spacer"></div>
     <input id="search" placeholder="Cerca progetto…" oninput="render()">
-    <button class="primary iconbtn" onclick="openCreate()" title="Nuovo progetto" style="font-size:24px;font-weight:700;line-height:0">+</button>
-    <button class="iconbtn" onclick="importProject()" title="Importa progetto" style="font-size:15px">⤓</button>
+    <button class="primary iconbtn" onclick="openCreate()" title="Nuovo progetto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    <button class="iconbtn" onclick="importProject()" title="Importa progetto"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
 </header>
 <main>
     <div id="recentsWrap" style="display:none">
@@ -101,7 +108,7 @@ function cardHtml(p){
     if(p.archived)badges.push('<span class="badge">archiviato</span>');
     else badges.push(`<span class="badge">${esc(p.stato)}</span>`);
     badges.push(`<span class="badge">${p.scene_count} scene</span>`);
-    return `<div class="card" onclick="if(event.target.tagName!=='SELECT'&&!event.target.closest('.menu'))location.href='/project?id=${p.id}&page=scaletta'">
+    return `<div class="card" onclick="if(!event.target.closest('.menu'))location.href='/project?id=${p.id}&page=scaletta'">
         <div class="thumb"></div>
         <div class="body">
             <div class="txt">
@@ -109,11 +116,14 @@ function cardHtml(p){
                 <div class="meta">${esc(p.descrizione||'varie informazioni')} • ${esc((p.updated_at||'').slice(0,10))}</div>
                 <div class="badges">${badges.join('')}</div>
             </div>
-            <div class="menu"><select onchange="projectAction(${p.id},this.value);this.value=''">
-                <option value="">⋮</option><option value="open">Apri</option>
-                <option value="rename">Rinomina</option><option value="duplicate">Duplica</option>
-                <option value="archive">${p.archived?'Ripristina':'Archivia'}</option>
-                <option value="delete">Elimina</option></select></div>
+            <div class="menu"><button class="kebab" onclick="toggleMenu(event,${p.id})"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+                <div class="drop" id="drop-${p.id}">
+                    <div onclick="projectAction(${p.id},'open')">Apri</div>
+                    <div onclick="projectAction(${p.id},'rename')">Rinomina</div>
+                    <div onclick="projectAction(${p.id},'duplicate')">Duplica</div>
+                    <div onclick="projectAction(${p.id},'archive')">${p.archived?'Ripristina':'Archivia'}</div>
+                    <div onclick="projectAction(${p.id},'delete')">Elimina</div>
+                </div></div>
         </div></div>`;
 }
 function render(){
@@ -125,6 +135,12 @@ function render(){
     $('#recentsWrap').style.display=(!q&&rec.length)?'block':'none';
     $('#recents').innerHTML=rec.map(cardHtml).join('');
 }
+function toggleMenu(e,id){
+    e.stopPropagation();
+    document.querySelectorAll('.drop.open').forEach(d=>{if(d.id!=='drop-'+id)d.classList.remove('open')});
+    const d=document.getElementById('drop-'+id);if(d)d.classList.toggle('open');
+}
+document.addEventListener('click',()=>document.querySelectorAll('.drop.open').forEach(d=>d.classList.remove('open')));
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function openCreate(){$('#modalTitle').textContent='Nuovo progetto';$('#fNome').value='';$('#fDesc').value='';$('#fScreens').value='Schermo 1';$('#modal').classList.add('open')}
 function closeModal(){$('#modal').classList.remove('open')}
