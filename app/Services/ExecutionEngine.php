@@ -41,13 +41,14 @@ class ExecutionEngine
     // ================= comandi =================
 
     /** Avvia la Scaletta dall'inizio (o dal punto corrente se ferma a meta'). */
-    public function start(int $projectId): array
+    public function start(int $projectId, bool $simulation = false): array
     {
         $rt = $this->exec->runtime($projectId);
         if (($rt['scaletta_stato'] ?? 'ferma') === 'esecuzione') {
             return ['ok' => false, 'error' => 'La Scaletta è già in esecuzione'];
         }
         $rt['scaletta_stato'] = 'esecuzione';
+        $rt['simulazione'] = $simulation;
         $rt['last_tick'] = microtime(true);
         $rt['waiting_manual_pause'] = false;
         $rt['global_paused'] = false;
@@ -120,6 +121,7 @@ class ExecutionEngine
         $rt['runs'] = [];
         $rt['fired'] = [];
         $rt['waiting_manual_pause'] = false;
+        $rt['simulazione'] = false;
         $rt['last_tick'] = microtime(true);
         $this->exec->save($projectId, $rt);
         $this->log->log($projectId, 'comando', 'Stop: progetto riportato allo stato iniziale');
@@ -232,6 +234,95 @@ class ExecutionEngine
         return ['ok' => true];
     }
 
+    /** Volume/muto dell'uscita audio (par. 7.4). */
+    public function audioSet(int $projectId, ?float $volume = null, ?bool $muted = null): array
+    {
+        $rt = $this->exec->runtime($projectId);
+        $rt['audio_ctrl'] ??= ['volume' => 1.0, 'muted' => false];
+        if ($volume !== null) {
+            $rt['audio_ctrl']['volume'] = max(0.0, min(1.0, $volume));
+        }
+        if ($muted !== null) {
+            $rt['audio_ctrl']['muted'] = $muted;
+        }
+        $this->exec->save($projectId, $rt);
+        return ['ok' => true, 'audio_ctrl' => $rt['audio_ctrl']];
+    }
+
+    /**
+     * Comandi gobbo (par. 8.4): scroll su/giù, velocità, pausa scorrimento.
+     * $action: up|down|speed|pause|reset
+     */
+    public function gobboCommand(int $projectId, string $action, $value = null): array
+    {
+        $rt = $this->exec->runtime($projectId);
+        $settings = $this->settings($projectId);
+        $defaultSpeed = (float)($settings['gobbo']['speed'] ?? 40); // px/secondo
+        $changed = false;
+
+        $rt['resources'] ??= [];
+        foreach ($rt['resources'] as $res => &$slot) {
+            $occ = $slot['occupant'] ?? null;
+            if (!$occ || !$this->isGobbo($occ)) {
+                continue;
+            }
+            $this->ensureGobboState($occ, $defaultSpeed);
+            switch ($action) {
+                case 'up':
+                    $occ['scroll_pos'] = max(0.0, $occ['scroll_pos'] - 80.0);
+                    break;
+                case 'down':
+                    $occ['scroll_pos'] += 80.0;
+                    break;
+                case 'speed':
+                    $occ['scroll_speed'] = max(1.0, (float)$value);
+                    break;
+                case 'pause':
+                    $occ['scroll_paused'] = empty($occ['scroll_paused']);
+                    break;
+                case 'reset':
+                    $occ['scroll_pos'] = 0.0;
+                    break;
+                default:
+                    continue 2;
+            }
+            $slot['occupant'] = $occ;
+            $changed = true;
+        }
+        unset($slot);
+
+        if (!$changed) {
+            return ['ok' => false, 'error' => 'Nessun gobbo attivo'];
+        }
+        $this->exec->save($projectId, $rt);
+        return ['ok' => true];
+    }
+
+    private function isGobbo(array $occ): bool
+    {
+        return ($occ['element_type'] ?? $occ['item_tipo'] ?? null) === 'gobbo';
+    }
+
+    private function ensureGobboState(array &$occ, float $defaultSpeed): void
+    {
+        $occ['scroll_pos'] = (float)($occ['scroll_pos'] ?? 0);
+        $occ['scroll_speed'] = (float)($occ['scroll_speed'] ?? ($occ['config']['speed'] ?? $defaultSpeed));
+        $occ['scroll_paused'] = !empty($occ['scroll_paused']);
+    }
+
+    /** Impostazioni progetto decodificate (cache per richiesta). */
+    private array $settingsCache = [];
+
+    private function settings(int $projectId): array
+    {
+        if (!isset($this->settingsCache[$projectId])) {
+            $row = (new Project($this->db))->find($projectId);
+            $imp = $row['impostazioni'] ?? null;
+            $this->settingsCache[$projectId] = $imp ? (json_decode($imp, true) ?: []) : [];
+        }
+        return $this->settingsCache[$projectId];
+    }
+
     /** Oscura un singolo schermo (par. 21.4). */
     public function toggleScreenBlackout(int $projectId, int $screenId, bool $on): array
     {
@@ -299,11 +390,12 @@ class ExecutionEngine
             $this->advanceRuns($projectId, $rt, $dt);
 
             // 3) fai avanzare i contenuti occupanti e chiudi i terminati
-            $this->advanceOccupants($rt, $dt);
+            $this->advanceOccupants($rt, $dt, $projectId);
 
             // 4) assegna risorse libere e smaltisci le code
             $this->assignResources($rt, $projectId);
             $this->expireWaiting($rt, $position);
+            $this->expireNotifications($rt, $position);
         }
 
         $rt['last_tick'] = $now;
@@ -392,12 +484,15 @@ class ExecutionEngine
                     break;
                 case 'note':
                     $cfg = $it['config'] ?? [];
+                    $ttl = isset($cfg['durata_vis']) && $cfg['durata_vis'] !== null && $cfg['durata_vis'] !== ''
+                        ? (float)$cfg['durata_vis'] : null;
                     $rt['notifications'][] = [
                         'id' => 'note_' . $id,
                         'kind' => 'note',
                         'text' => $cfg['text'] ?? $cfg['testo'] ?? 'Nota',
                         'require_confirm' => !empty($cfg['require_confirm']),
                         'fired_pos' => $position,
+                        'expires_at_pos' => $ttl !== null ? $position + $ttl : null,
                         'read' => false,
                         'scaletta_item_id' => $id,
                     ];
@@ -530,12 +625,15 @@ class ExecutionEngine
                 // elementi senza risorsa (nota, ritardo): si completano subito
                 if ($it['tipo'] === 'note') {
                     $cfg = $it['config'] ?? [];
+                    $ttl = isset($cfg['durata_vis']) && $cfg['durata_vis'] !== null && $cfg['durata_vis'] !== ''
+                        ? (float)$cfg['durata_vis'] : null;
                     $rt['notifications'][] = [
                         'id' => 'scnote_' . ($it['id'] ?? spl_object_id((object)$it)) . '_' . $idx,
                         'kind' => 'note',
                         'text' => $cfg['text'] ?? $cfg['testo'] ?? 'Nota',
                         'require_confirm' => !empty($cfg['require_confirm']),
                         'fired_pos' => $run['scene_pos'] ?? 0,
+                        'expires_at_pos' => $ttl !== null ? ($rt['position'] ?? 0) + $ttl : null,
                         'read' => false,
                         'scene_id' => $run['scene_id'] ?? null,
                         'scene_label' => $run['label'] ?? null,
@@ -654,16 +752,35 @@ class ExecutionEngine
     }
 
     /** Fai avanzare posizioni degli item running e chiudi i terminati. */
-    private function advanceOccupants(array &$rt, float $dt): void
+    private function advanceOccupants(array &$rt, float $dt, int $projectId = 0): void
     {
         $rt['resources'] ??= [];
+        $defaultSpeed = $projectId ? (float)($this->settings($projectId)['gobbo']['speed'] ?? 40) : 40.0;
         foreach ($rt['resources'] as $res => &$slot) {
             $occ = $slot['occupant'] ?? null;
+            // gobbo «nascondi»: sospeso ma lo scorrimento prosegue, non reso
+            if ($occ && ($occ['state'] ?? '') === 'suspended' && $this->isGobbo($occ)
+                && ($occ['config']['suspend_rule'] ?? 'sospendi') === 'nascondi') {
+                $this->ensureGobboState($occ, $defaultSpeed);
+                $occ['scroll_pos'] += $occ['scroll_speed'] * $dt;
+                $occ['hidden'] = true;
+                $slot['occupant'] = $occ;
+            }
             if (!$occ || ($occ['state'] ?? 'running') !== 'running' || !empty($occ['paused'])) {
                 continue;
             }
-            if (($occ['item_tipo'] ?? '') === 'message') {
-                continue; // i messaggi non hanno durata
+            // gobbo: lo scorrimento avanza con la propria velocità (par. 8.4);
+            // sospeso (state=suspended) o in pausa non scorre
+            if ($this->isGobbo($occ)) {
+                $this->ensureGobboState($occ, $defaultSpeed);
+                $occ['hidden'] = false;
+                if (empty($occ['scroll_paused'])) {
+                    $occ['scroll_pos'] += $occ['scroll_speed'] * $dt;
+                }
+                $slot['occupant'] = $occ;
+            }
+            if (($occ['item_tipo'] ?? '') === 'message' || $this->isGobbo($occ)) {
+                continue; // messaggi e gobbo non hanno durata
             }
             $dur = $occ['durata_sec'] ?? null;
             $occ['pos'] = ($occ['pos'] ?? 0) + $dt;
@@ -908,6 +1025,15 @@ class ExecutionEngine
         return (($rt['position'] ?? 0) - $sched) <= $validita + 0.5;
     }
 
+    /** Rimuove le notifiche la cui permanenza configurata è scaduta (par. 5.6). */
+    private function expireNotifications(array &$rt, float $position): void
+    {
+        $rt['notifications'] = array_values(array_filter(
+            $rt['notifications'] ?? [],
+            static fn($n) => !isset($n['expires_at_pos']) || $n['expires_at_pos'] === null || $position <= $n['expires_at_pos']
+        ));
+    }
+
     private function expireWaiting(array &$rt, float $position): void
     {
         $rt['resources'] ??= [];
@@ -1004,10 +1130,12 @@ class ExecutionEngine
             'ok' => true,
             'project_id' => $projectId,
             'scaletta_stato' => $row['scaletta_stato'] ?? 'ferma',
+            'simulazione' => !empty($rt['simulazione']),
             'posizione_sec' => (float)($rt['posizione_sec'] ?? ($row['posizione_sec'] ?? 0)),
             'waiting_manual_pause' => !empty($rt['waiting_manual_pause']),
             'global_paused' => !empty($rt['global_paused']),
             'black_screen' => (bool)($row['black_screen'] ?? false),
+            'audio_ctrl' => $rt['audio_ctrl'] ?? ['volume' => 1.0, 'muted' => false],
             'screens' => $screens,
             'audio' => [
                 'occupant' => $this->describeOccupant($audio['occupant'] ?? null),
@@ -1043,6 +1171,10 @@ class ExecutionEngine
             'run' => $occ['run'] ?? null,
             'scene_id' => $occ['scene_id'] ?? null,
             'config' => $occ['config'] ?? null,
+            'scroll_pos' => isset($occ['scroll_pos']) ? round((float)$occ['scroll_pos'], 1) : null,
+            'scroll_speed' => $occ['scroll_speed'] ?? null,
+            'scroll_paused' => !empty($occ['scroll_paused']),
+            'hidden' => !empty($occ['hidden']),
         ];
     }
 

@@ -188,6 +188,7 @@ async function scEdit(id) {
         extra = field('Durata (secondi)', `<input id="mDur" type="number" value="${it.durata_sec ?? 30}">`);
     } else if (it.tipo === 'note') {
         extra = field('Testo', `<input id="mText" value="${esc(cfg.text || '')}" style="width:100%">`) +
+                field('Visibile per (s, vuoto = fino a lettura)', `<input id="mTtl" type="number" min="0" value="${cfg.durata_vis ?? ''}">`) +
                 field('Richiede conferma', `<input id="mConfirm" type="checkbox" ${cfg.require_confirm ? 'checked' : ''}>`);
     } else if (['screensaver', 'clock', 'gobbo'].includes(it.tipo)) {
         extra = field('Schermi', `<div>${CF.screens.map(s => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" class="mScr" value="${s.id}" ${(cfg.screen_ids || []).includes(s.id) ? 'checked' : ''}> ${esc(s.nome)}</label>`).join('')}</div>`);
@@ -216,7 +217,7 @@ async function scUpdate(id) {
     const cfg = { ...(it.config || {}) };
     if (it.tipo === 'scene') d.scene_id = +$('#mScene').value;
     if (it.tipo === 'delay') d.durata_sec = parseFloat($('#mDur').value || 0);
-    if (it.tipo === 'note') { cfg.text = $('#mText').value; cfg.require_confirm = $('#mConfirm').checked; }
+    if (it.tipo === 'note') { cfg.text = $('#mText').value; cfg.durata_vis = $('#mTtl').value === '' ? null : parseFloat($('#mTtl').value); cfg.require_confirm = $('#mConfirm').checked; }
     if (['screensaver', 'clock', 'gobbo'].includes(it.tipo)) {
         cfg.screen_ids = [...document.querySelectorAll('.mScr:checked')].map(c => +c.value);
         if (it.tipo === 'gobbo') { cfg.text_id = +$('#mGobbo').value || null; cfg.mode = $('#mMode').value; d.durata_sec = $('#mDur').value === '' ? null : parseFloat($('#mDur').value); }
@@ -419,9 +420,14 @@ function edSelect(idx) {
         ${it.tipo === 'video' ? `<div>${field('Audio incorporato', `<input id="pUseAudio" type="checkbox" ${(it.config?.use_embedded_audio) ? 'checked' : ''}>`)}</div>` : ''}
         ${it.tipo === 'audio' ? `<div>${field('Volume', `<input id="pVol" type="number" min="0" max="1" step="0.05" value="${it.config?.volume ?? 1}">`)}</div>` : ''}
         ${it.tipo === 'delay' ? `<div>${field('Ambito', `<select id="pScope"><option value="global" ${(it.config?.scope || 'global') === 'global' ? 'selected' : ''}>Globale</option><option value="lane" ${it.config?.scope === 'lane' ? 'selected' : ''}>Locale (corsia)</option></select>`)}</div>` : ''}
-        ${it.tipo === 'note' ? `<div style="grid-column:1/-1">${field('Testo', `<input id="pNoteText" value="${esc(it.config?.text || '')}" style="width:100%">`)}</div>` : ''}
+        ${it.tipo === 'note' ? `<div style="grid-column:1/-1">${field('Testo', `<input id="pNoteText" value="${esc(it.config?.text || '')}" style="width:100%">`)}
+            ${field('Visibile per (secondi, vuoto = fino a lettura)', `<input id="pNoteTtl" type="number" min="0" step="1" value="${it.config?.durata_vis ?? ''}">`)}</div>` : ''}
+        ${it.tipo === 'video' || it.tipo === 'image' || it.tipo === 'audio' ? `<div>${field('Transizione entrata (s)', `<input id="pTransIn" type="number" min="0" step="0.1" value="${it.config?.transizione_in ?? ''}" placeholder="0.4">`)}
+        ${field('Transizione uscita (s)', `<input id="pTransOut" type="number" min="0" step="0.1" value="${it.config?.transizione_out ?? ''}" placeholder="0.4">`)}</div>` : ''}
         ${it.tipo === 'gobbo' ? `<div>${field('Testo', `<select id="pGobboText">${CF.gobboTexts.map(g => `<option value="${g.id}" ${g.id == it.config?.text_id ? 'selected' : ''}>${esc(g.nome)}</option>`).join('')}</select>`)}</div>
-        <div>${field('Modalità', `<select id="pGobboMode"><option value="overlay" ${it.config?.mode !== 'fullscreen' ? 'selected' : ''}>Sovrapposto</option><option value="fullscreen" ${it.config?.mode === 'fullscreen' ? 'selected' : ''}>Schermo intero</option></select>`)}</div>` : ''}
+        <div>${field('Modalità', `<select id="pGobboMode"><option value="overlay" ${it.config?.mode !== 'fullscreen' ? 'selected' : ''}>Sovrapposto</option><option value="fullscreen" ${it.config?.mode === 'fullscreen' ? 'selected' : ''}>Schermo intero</option></select>`)}</div>
+        <div>${field('Velocità (px/s)', `<input id="pGobboSpeed" type="number" min="1" step="1" value="${it.config?.speed ?? ''}" placeholder="predefinita">`)}</div>
+        <div>${field('Se sospeso', `<select id="pGobboRule"><option value="sospendi" ${(it.config?.suspend_rule || 'sospendi') === 'sospendi' ? 'selected' : ''}>Sospendi</option><option value="nascondi" ${it.config?.suspend_rule === 'nascondi' ? 'selected' : ''}>Nascondi</option></select>`)}</div>` : ''}
         ${it.tipo === 'screensaver' ? `<div>${field('File', `<input id="pSsFile" value="${esc(it.config?.file_path || it.file_path || '')}" style="width:100%" placeholder="percorso file">`)}</div>` : ''}
         </div>
         <div style="margin-top:12px;display:flex;gap:8px">
@@ -441,8 +447,17 @@ function edApplyProps(idx) {
     if (it.tipo === 'video') it.config.use_embedded_audio = $('#pUseAudio')?.checked || false;
     if (it.tipo === 'audio') it.config.volume = parseFloat($('#pVol')?.value ?? 1);
     if (it.tipo === 'delay') it.config.scope = $('#pScope')?.value || 'global';
-    if (it.tipo === 'note') it.config.text = $('#pNoteText')?.value || '';
-    if (it.tipo === 'gobbo') { it.config.text_id = +$('#pGobboText')?.value || null; it.config.mode = $('#pGobboMode')?.value || 'overlay'; }
+    if (it.tipo === 'note') { it.config.text = $('#pNoteText')?.value || ''; it.config.durata_vis = $('#pNoteTtl')?.value === '' ? null : parseFloat($('#pNoteTtl').value); }
+    if (it.tipo === 'video' || it.tipo === 'image' || it.tipo === 'audio') {
+        it.config.transizione_in = $('#pTransIn')?.value === '' ? undefined : parseFloat($('#pTransIn').value);
+        it.config.transizione_out = $('#pTransOut')?.value === '' ? undefined : parseFloat($('#pTransOut').value);
+        if (it.config.transizione_in === undefined) delete it.config.transizione_in;
+        if (it.config.transizione_out === undefined) delete it.config.transizione_out;
+    }
+    if (it.tipo === 'gobbo') { it.config.text_id = +$('#pGobboText')?.value || null; it.config.mode = $('#pGobboMode')?.value || 'overlay';
+        it.config.speed = $('#pGobboSpeed')?.value === '' ? undefined : parseFloat($('#pGobboSpeed').value);
+        if (it.config.speed === undefined) delete it.config.speed;
+        it.config.suspend_rule = $('#pGobboRule')?.value || 'sospendi'; }
     if (it.tipo === 'screensaver') { it.config.file_path = $('#pSsFile')?.value || ''; it.file_path = it.config.file_path; }
     renderSceneEditor(); edSelect(idx);
 }
@@ -686,22 +701,73 @@ async function initSettings() {
     const page = $('#page');
     const p = await api(`/api/cueflow/project?id=${CF.projectId}`);
     const d = p.data || {};
+    const imp = d.impostazioni || {};
+    const lib = d.library || [];
+    const mediaFiles = lib.filter(m => m.exists !== false);
+    window._setImp = imp;
     page.innerHTML = `
     <h2 style="font-size:16px;margin-bottom:14px">Impostazioni progetto</h2>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
     <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Generale</h3>
         ${field('Nome', `<input id="setNome" value="${esc(d.nome || '')}" style="width:100%">`)}
         ${field('Descrizione', `<textarea id="setDesc" rows="2" style="width:100%">${esc(d.descrizione || '')}</textarea>`)}
         <button class="primary" style="margin-top:10px" onclick="setSave()">Salva</button></div>
+    <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Audio</h3>
+        ${field('Volume predefinito (0-1)', `<input id="setVol" type="number" min="0" max="1" step="0.05" value="${imp.audio?.volume ?? 1}" style="width:100%">`)}
+        ${field('Dissolvenza predefinita (secondi)', `<input id="setFade" type="number" min="0" step="0.1" value="${imp.audio?.fade ?? 0}" style="width:100%">`)}
+        ${field('Sorgente occupata', `<select id="setAudioRule"><option value="attendi" ${(imp.audio?.on_busy || 'attendi') === 'attendi' ? 'selected' : ''}>Attendi</option><option value="escludi" ${imp.audio?.on_busy === 'escludi' ? 'selected' : ''}>Escludi</option></select>`)}
+        <div style="color:var(--muted);font-size:11px;margin-top:6px">Salvare da questa pagina o dalla sezione Elementi ausiliari.</div></div>
+    <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Orologio</h3>
+        ${field('Formato', `<select id="setClkFmt"><option value="24" ${(imp.orologio?.format || '24') === '24' ? 'selected' : ''}>24 ore</option><option value="12" ${imp.orologio?.format === '12' ? 'selected' : ''}>12 ore</option></select>`)}
+        ${field('Mostra data', `<input id="setClkDate" type="checkbox" ${(imp.orologio?.show_date ?? true) ? 'checked' : ''}>`)}
+        ${field('Dimensione (px)', `<input id="setClkSize" type="number" value="${imp.orologio?.size || 120}" style="width:100%">`)}
+        ${field('Posizione', `<select id="setClkPos"><option value="center" ${(imp.orologio?.position || 'center') === 'center' ? 'selected' : ''}>Centro</option><option value="top" ${imp.orologio?.position === 'top' ? 'selected' : ''}>Alto</option><option value="bottom" ${imp.orologio?.position === 'bottom' ? 'selected' : ''}>Basso</option></select>`)}
+        <button class="primary" style="margin-top:10px" onclick="setSaveAux()">Salva ausiliari</button></div>
+    <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Gobbo</h3>
+        ${field('Velocità predefinita (px/s)', `<input id="setGobSpeed" type="number" min="1" step="1" value="${imp.gobbo?.speed || 40}" style="width:100%">`)}
+        ${field('Dimensione carattere (px)', `<input id="setGobFont" type="number" min="8" step="1" value="${imp.gobbo?.font_size || 42}" style="width:100%">`)}
+        ${field('Colore testo', `<input id="setGobColor" type="color" value="${imp.gobbo?.color || '#ffffff'}">`)}
+        ${field('Sfondo', `<input id="setGobBg" value="${esc(imp.gobbo?.background || 'rgba(0,0,0,.55)')}" style="width:100%" placeholder="rgba(0,0,0,.55)">`)}
+        <button class="primary" style="margin-top:10px" onclick="setSaveAux()">Salva ausiliari</button></div>
+    <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Salvaschermo</h3>
+        ${field('File predefinito', `<select id="setSsFile" style="width:100%"><option value="">—</option>${mediaFiles.map(m => `<option value="${esc(m.file_path)}" ${imp.salvaschermo?.default_file === m.file_path ? 'selected' : ''}>${esc(m.file_name)}</option>`).join('')}</select>`)}
+        <div style="color:var(--muted);font-size:11px;margin-top:6px">I file (immagini o filmati) si registrano nella <a href="/project?id=${CF.projectId}&page=library">Libreria</a>.</div>
+        <button class="primary" style="margin-top:10px" onclick="setSaveAux()">Salva ausiliari</button></div>
     <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Regole di esecuzione</h3>
-        <div style="color:var(--muted);font-size:12px">I valori predefiniti (finestra di validità, ripresa in ritardo, priorità) si configurano per elemento. Le impostazioni avanzate del progetto saranno disponibili nella prossima versione.</div></div>
+        ${field('Finestra di validità predefinita (s, vuoto = nessuna)', `<input id="setValidita" type="number" min="0" step="1" value="${imp.regole?.validita_sec ?? ''}" style="width:100%">`)}
+        ${field('Ripresa in ritardo predefinita', `<select id="setRipresa"><option value="esegui" ${(imp.regole?.ripresa || 'esegui') === 'esegui' ? 'selected' : ''}>Esegui</option><option value="salta" ${imp.regole?.ripresa === 'salta' ? 'selected' : ''}>Salta</option><option value="chiedi" ${imp.regole?.ripresa === 'chiedi' ? 'selected' : ''}>Chiedi conferma</option></select>`)}
+        ${field('Oscura anche il gobbo col Black Screen', `<input id="setBlackGob" type="checkbox" ${imp.regole?.oscura_gobbo ? 'checked' : ''}>`)}
+        <button class="primary" style="margin-top:10px" onclick="setSaveRules()">Salva regole</button></div>
     <div class="card"><h3 style="font-size:14px;margin-bottom:10px">Pericolose</h3>
         <button class="danger" onclick="setDelete()">Elimina progetto</button></div>
     </div>`;
 }
+function collectImpostazioni() {
+    const imp = JSON.parse(JSON.stringify(window._setImp || {}));
+    imp.audio = { ...(imp.audio || {}), volume: parseFloat($('#setVol')?.value ?? 1), fade: parseFloat($('#setFade')?.value ?? 0), on_busy: $('#setAudioRule')?.value || 'attendi' };
+    imp.orologio = { ...(imp.orologio || {}), format: $('#setClkFmt')?.value || '24', show_date: $('#setClkDate')?.checked !== false, size: parseInt($('#setClkSize')?.value || 120, 10), position: $('#setClkPos')?.value || 'center' };
+    imp.gobbo = { ...(imp.gobbo || {}), speed: parseFloat($('#setGobSpeed')?.value || 40), font_size: parseInt($('#setGobFont')?.value || 42, 10), color: $('#setGobColor')?.value || '#fff', background: $('#setGobBg')?.value || 'rgba(0,0,0,.55)' };
+    imp.salvaschermo = { ...(imp.salvaschermo || {}), default_file: $('#setSsFile')?.value || null };
+    return imp;
+}
 async function setSave() {
-    const r = await api('/api/cueflow/project/update', { id: CF.projectId, nome: $('#setNome').value, descrizione: $('#setDesc').value });
+    const imp = collectImpostazioni();
+    const r = await api('/api/cueflow/project/update', { id: CF.projectId, nome: $('#setNome').value, descrizione: $('#setDesc').value, impostazioni: imp });
+    window._setImp = imp;
     toast(r.ok ? 'Salvato' : (r.error || 'Errore'), !r.ok);
+}
+async function setSaveAux() {
+    const imp = collectImpostazioni();
+    const r = await api('/api/cueflow/project/update', { id: CF.projectId, impostazioni: imp });
+    window._setImp = imp;
+    toast(r.ok ? 'Impostazioni salvate' : (r.error || 'Errore'), !r.ok);
+}
+async function setSaveRules() {
+    const imp = collectImpostazioni();
+    imp.regole = { ...(imp.regole || {}), validita_sec: $('#setValidita')?.value === '' ? null : parseFloat($('#setValidita').value), ripresa: $('#setRipresa')?.value || 'esegui', oscura_gobbo: $('#setBlackGob')?.checked };
+    const r = await api('/api/cueflow/project/update', { id: CF.projectId, impostazioni: imp });
+    window._setImp = imp;
+    toast(r.ok ? 'Regole salvate' : (r.error || 'Errore'), !r.ok);
 }
 async function setDelete() {
     if (!confirm('Eliminare definitivamente il progetto?')) return;
@@ -711,12 +777,14 @@ async function setDelete() {
 
 /* =================== REGIA =================== */
 let REG = null, REG_TIMER = null;
+const SIM = new URLSearchParams(location.search).get('sim') === '1';
 
 async function initRegia() {
     const page = $('#page');
     page.innerHTML = `
+    ${SIM ? '<div class="card" style="border-color:var(--yellow);margin-bottom:12px;color:var(--yellow)">⚠ MODALITÀ SIMULAZIONE — la Scaletta scorre senza inviare nulla alle uscite reali</div>' : ''}
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-        <button id="btnStart" class="primary" onclick="regCmd('start')">▶ Avvia</button>
+        <button id="btnStart" class="primary" onclick="regStart()">${SIM ? '▶ Avvia simulazione' : '▶ Avvia'}</button>
         <button id="btnPause" onclick="regCmd('pause')">⏸ Pausa</button>
         <button id="btnResume" class="hidden" onclick="regCmd('resume')">⏵ Riprendi</button>
         <button id="btnProsegui" class="hidden" onclick="regCmd('prosegui')">⏭ Prosegui</button>
@@ -746,6 +814,9 @@ async function initRegia() {
     REG_TIMER = setInterval(regPoll, 800);
 }
 
+async function regStart() {
+    await regCmd(SIM ? 'simulation_start' : 'start');
+}
 async function regCmd(cmd, extra) {
     const r = await api('/api/cueflow/execution', { project_id: CF.projectId, command: cmd, ...(extra || {}) });
     if (!r.ok) toast(r.error || 'Errore', true);
@@ -775,8 +846,11 @@ function renderRegia(st) {
     $('#regScenes').innerHTML = CF.scenes.map(s => {
         const active = runningScenes.includes(s.id);
         const stt = active ? '<span class="badge ok">in esecuzione</span>' : '';
+        const screensUsed = [...new Set((s.items || []).map(i => i.screen_id).filter(Boolean))]
+            .map(id => CF.screens.find(x => x.id == id)?.nome || '#' + id).join(', ') || '—';
+        const hasAudio = (s.items || []).some(i => i.tipo === 'audio' || (i.tipo === 'video' && i.config?.use_embedded_audio));
         return `<button class="small" style="display:block;width:100%;text-align:left;margin-bottom:6px;${active ? 'border-color:var(--green)' : ''}" onclick="regSceneStart(${s.id})">
-            ▶ ${esc(s.nome)} ${stt}<div style="font-size:10px;color:var(--muted)">${s.durata ? fmtT(s.durata) : 'durata n.d.'}</div></button>`;
+            ▶ ${esc(s.nome)} ${stt}<div style="font-size:10px;color:var(--muted)">${s.items?.length || 0} contenuti • ${esc(screensUsed)}${hasAudio ? ' • 🔊' : ''} • ${s.durata ? fmtT(s.durata) : 'durata n.d.'}</div></button>`;
     }).join('');
     // screens
     $('#regScreens').innerHTML = (st.screens || []).map(sc => {
@@ -800,7 +874,8 @@ function renderRegia(st) {
                 <button class="small" onclick="regScreenBlack(${sc.id},${sc.blackout ? 0 : 1})" title="Oscura">${sc.blackout ? '◐' : '⬛'}</button>
             </span></div>
             <div style="position:relative">${preview}${bs}</div>
-            <div style="margin-top:6px;font-size:12px">${occ ? esc(occ.label || occ.item_tipo || '') + susp : '<span style="color:var(--muted)">Nessun contenuto</span>'}</div>
+            <div style="margin-top:6px;font-size:12px">${occ ? esc(occ.label || occ.item_tipo || '') + susp : '<span style="color:var(--muted)">Nessun contenuto</span>'}
+                <a href="/project/output?project_id=${CF.projectId}&screen_id=${sc.id}" target="_blank" style="font-size:10px;margin-left:6px">aprire uscita ↗</a></div>
             ${sc.queue?.length ? `<div style="font-size:11px;color:var(--yellow);margin-top:2px">In attesa: ${sc.queue.map(q => esc(q.label)).join(', ')}</div>` : ''}
             ${sc.suspended ? `<div style="font-size:11px;color:var(--yellow)">Sospeso: ${esc(sc.suspended.label || '')}</div>` : ''}
         </div>`;
@@ -860,15 +935,49 @@ function renderRegTimeline(st) {
 }
 function renderRegCtx(st) {
     const c = $('#regCtx'); if (!c) return;
-    const occ = (st.screens || []).map(s => s.occupant).find(o => o && o.item_tipo === 'video');
     const aud = st.audio?.occupant;
-    c.innerHTML = `<div class="card" style="padding:8px;font-size:12px">
-        <b>Audio</b>: ${aud ? esc(aud.label || '') + ` <span class="badge">${aud.state}</span>` : 'silenzio'}
-        ${aud ? `<button class="small" style="margin-left:8px" onclick="regAudioStop()">Ferma audio</button>` : ''}
-        <div style="margin-top:6px"><b>Gobbo</b>: ${st.gobbo?.occupant ? esc(st.gobbo.occupant.label || 'attivo') : 'inattivo'}</div>
-    </div>`;
+    const ctrl = st.audio_ctrl || { volume: 1, muted: false };
+    const gob = st.gobbo?.occupant;
+    let html = `<div class="card" style="padding:8px;font-size:12px">
+        <b>Audio</b>: ${aud ? esc(aud.label || aud.file_path || '') + ` <span class="badge">${aud.state}</span>` : 'silenzio'}
+        ${aud ? `<button class="small" style="margin-left:8px" onclick="regAudioStop()">Ferma</button>` : ''}
+        <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+            <span title="Volume">🔊</span>
+            <input type="range" min="0" max="1" step="0.05" value="${ctrl.muted ? 0 : ctrl.volume}" style="flex:1" oninput="regAudioVol(this.value)">
+            <button class="small" onclick="regAudioMute()">${ctrl.muted ? '🔇' : '🔈'}</button>
+        </div>`;
+    if (gob) {
+        html += `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+            <b>Gobbo</b>: ${esc(gob.label || 'attivo')} ${gob.scroll_paused ? '<span class="badge warn">in pausa</span>' : ''} ${gob.hidden ? '<span class="badge">nascosto</span>' : ''}
+            <div style="font-size:11px;color:var(--muted);margin:4px 0">scorrimento ${Math.round(gob.scroll_pos || 0)}px • ${Math.round(gob.scroll_speed || 0)}px/s</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+                <button class="small" onclick="regGobbo('up')" title="Su (freccia su)">▲</button>
+                <button class="small" onclick="regGobbo('down')" title="Giù (freccia giù)">▼</button>
+                <button class="small" onclick="regGobbo('pause')" title="Pausa scorrimento (spazio)">⏸</button>
+                <button class="small" onclick="regGobbo('reset')" title="Riavvolgi">⏮</button>
+                <button class="small" onclick="regGobbo('speed',-10)">−</button>
+                <button class="small" onclick="regGobbo('speed',+10)">+</button>
+            </div></div>`;
+    } else {
+        html += `<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;color:var(--muted)"><b>Gobbo</b>: inattivo</div>`;
+    }
+    html += `</div>`;
+    c.innerHTML = html;
 }
 async function regAudioStop() { await regCmd('audio_stop'); }
+async function regAudioVol(v) { await regCmd('audio_set', { volume: parseFloat(v) }); }
+async function regAudioMute() {
+    const cur = REG?.state?.audio_ctrl || {};
+    await regCmd('audio_set', { muted: !(cur.muted) });
+}
+async function regGobbo(action, delta) {
+    if (action === 'speed') {
+        const cur = REG?.state?.gobbo?.occupant?.scroll_speed || 40;
+        await regCmd('gobbo', { action: 'speed', value: Math.max(5, cur + delta) });
+    } else {
+        await regCmd('gobbo', { action });
+    }
+}
 
 /* ---------- avvio ---------- */
 boot();

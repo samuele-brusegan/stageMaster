@@ -347,6 +347,7 @@ class CueflowApiController extends ApiController
         $engine = $this->engine();
         $result = match ($cmd) {
             'start' => $engine->start($pid),
+            'simulation_start' => $engine->start($pid, true),
             'pause' => $engine->pause($pid),
             'resume' => $engine->resume($pid),
             'prosegui' => $engine->prosegui($pid),
@@ -360,6 +361,12 @@ class CueflowApiController extends ApiController
             'content_pause' => $engine->pauseContent($pid, (string)($d['run'] ?? ''), $d['item'] ?? null),
             'content_resume' => $engine->resumeContent($pid, (string)($d['run'] ?? ''), $d['item'] ?? null),
             'audio_stop' => $engine->stopAudio($pid),
+            'audio_set' => $engine->audioSet(
+                $pid,
+                isset($d['volume']) ? (float)$d['volume'] : null,
+                isset($d['muted']) ? (bool)$d['muted'] : null
+            ),
+            'gobbo' => $engine->gobboCommand($pid, (string)($d['action'] ?? ''), $d['value'] ?? null),
             default => ['ok' => false, 'error' => 'Comando sconosciuto: ' . $cmd],
         };
         $this->json($result, !empty($result['ok']) ? 200 : 400);

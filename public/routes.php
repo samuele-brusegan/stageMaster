@@ -82,6 +82,7 @@ $router->add('GET',    '/api/transizioni/get-or-create', 'TransizioneController'
 // ========= CueFlow — pagine =========
 $router->add('GET', '/projects', 'CueflowController', 'home');
 $router->add('GET', '/project',  'CueflowController', 'project');
+$router->add('GET', '/project/output', 'CueflowController', 'output');
 
 // ========= CueFlow — API progetti e configurazione =========
 $router->add('GET',  '/api/cueflow/projects',              'CueflowApiController', 'projects');

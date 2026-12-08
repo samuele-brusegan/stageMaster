@@ -38,4 +38,21 @@ class CueflowController extends Controller
             'sceneId' => (int)($_GET['scene'] ?? 0),
         ]);
     }
+
+    /** Uscita schermo a tutto schermo (proiezione reale, par. 13.4). */
+    public function output(): void
+    {
+        $id = (int)($_GET['project_id'] ?? $_GET['id'] ?? 0);
+        $screenId = (int)($_GET['screen_id'] ?? $_GET['screen'] ?? 0);
+        $project = (new Project())->find($id);
+        if (!$project) {
+            http_response_code(404);
+            echo 'Progetto non trovato';
+            return;
+        }
+        $this->render('cueflow/output', [
+            'project' => $project,
+            'screenId' => $screenId,
+        ]);
+    }
 }

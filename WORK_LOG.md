@@ -26,3 +26,12 @@
 - Bug corretti durante il test: `foreach ($rt['x'] ?? [] as &$v)` iterava una copia (stato mai aggiornato); `Execution::runtime()` ora riporta le colonne `scaletta_stato`/`posizione_sec`/`black_screen` nel runtime per non azzerarle ai comandi.
 - `Scene::calcDuration()` reso statico e corretto: nota/ritardo non rendono la scena a durata non determinata.
 - Test: `tests/Unit/Models/Cueflow/SceneDurationTest.php` (5 test). Suite completa: 140+5 test verdi.
+
+## CueFlow — Fase 2 (funzioni operative complementari)
+
+- Pagina uscita schermo `/project/output?project_id=&screen_id=` (`cueflow/output.php` + `output.js`): rendering fullscreen di video/immagini (con sincronia posizione e transizioni dissolvenza configurabili), messaggi, gobbo overlay/fullscreen con scorrimento, salvaschermo e orologio (formato/data/posizione/dimensione da impostazioni), black screen e blackout per schermo (il gobbo non viene oscurato salvo regola), banner SIMULAZIONE, comandi gobbo da tastiera (frecce, spazio, +/-).
+- Motore: modalita' simulazione (`simulation_start`, flag `simulazione` nello snapshot), stato di scorrimento gobbo (scroll_pos/speed/paused/hidden) avanzato nel tick, regola «nascondi» in sospensione, comandi `gobbo` (up/down/speed/pause/reset), `audio_set` (volume/muto), scadenza notifiche (`durata_vis`/`ttl` → `expires_at_pos`).
+- Regia: banner simulazione, controlli contestuali gobbo (avanti/indietro, velocita', pausa, reset), slider volume + muto audio, link «aprire uscita» per schermo, schede scena con contenuti/schermi/audio/durata.
+- Impostazioni progetto: sezioni Audio, Orologio, Gobbo, Salvaschermo (file predefinito), Regole di esecuzione — salvate in `projects.impostazioni` (JSON).
+- Editor scena/Scaletta: campi transizione in/out, velocita' e regola di sospensione gobbo, durata visibilita' note.
+- Verifica: 145 test verdi; flusso simulazione + comandi gobbo/audio verificato via API.

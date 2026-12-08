@@ -91,7 +91,7 @@ window.CF = {
     page: <?= json_encode($page) ?>,
     sceneId: <?= (int)$sceneId ?>,
     screens: <?= json_encode(array_map(fn($s)=>['id'=>(int)$s['id'],'nome'=>$s['nome'],'include_black_screen'=>(int)$s['include_black_screen']], $project['screens'] ?? []), JSON_UNESCAPED_UNICODE) ?>,
-    scenes: <?= json_encode(array_map(fn($s)=>['id'=>(int)$s['id'],'nome'=>$s['nome'],'colore'=>$s['colore'] ?? null,'durata'=>$s['durata'] ?? null], $project['scenes'] ?? []), JSON_UNESCAPED_UNICODE) ?>,
+    scenes: <?= json_encode(array_map(fn($s)=>['id'=>(int)$s['id'],'nome'=>$s['nome'],'colore'=>$s['colore'] ?? null,'durata'=>$s['durata'] ?? null,'items'=>array_map(fn($i)=>['tipo'=>$i['tipo'],'screen_id'=>$i['screen_id']? (int)$i['screen_id']:null,'config'=>$i['config'] ?? []], $s['items'] ?? [])], $project['scenes'] ?? []), JSON_UNESCAPED_UNICODE) ?>,
     gobboTexts: <?= json_encode(array_map(fn($g)=>['id'=>(int)$g['id'],'nome'=>$g['nome']], $project['gobbo_texts'] ?? []), JSON_UNESCAPED_UNICODE) ?>,
 };
 </script>
