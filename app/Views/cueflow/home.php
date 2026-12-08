@@ -9,51 +9,68 @@ $projects = $projects ?? [];
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CueFlow — I miei progetti</title>
 <style>
-:root{--bg:#14161a;--panel:#1d2026;--panel2:#23272f;--border:#2e333c;--text:#e8eaed;--muted:#9aa0aa;--accent:#3d8bfd;--green:#5f9e6e;--red:#bf4646;--yellow:#c9a227}
+:root{--bg:#ffffff;--panel:#ffffff;--panel2:#f2f3f5;--border:#e2e4e8;--text:#10152e;--muted:#8a8f9c;--accent:#0057ff;--cyan:#2f9dc4;--navy:#0d1330;--thumb:#d9d9d9;--green:#3fbf3f;--red:#e0492f;--yellow:#c9a227}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--panel);border-bottom:1px solid var(--border)}
-header h1{font-size:18px;font-weight:600}
-header .brand{font-weight:800;letter-spacing:.5px;color:var(--accent)}
+header{display:flex;align-items:center;gap:16px;padding:18px 32px;background:var(--panel)}
+.brand{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:800;letter-spacing:-.5px}
+.brand .cue{color:var(--navy)}
+.brand .flow{color:var(--accent)}
+.brand .mark{width:34px;height:34px;flex:none}
 .spacer{flex:1}
-input,select,textarea{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 10px;font:inherit}
-button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+input,select,textarea{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 12px;font:inherit}
+button{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
 button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary{background:var(--cyan);border-color:var(--cyan);color:#fff;border-radius:10px;font-weight:600}
 button.danger{background:var(--red);border-color:var(--red);color:#fff}
-main{flex:1;overflow:auto;padding:24px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;cursor:pointer;position:relative}
+.iconbtn{width:42px;height:42px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:20px;padding:0}
+main{flex:1;overflow:auto;padding:8px 32px 32px}
+h2.section{font-size:20px;font-weight:800;margin:26px 0 14px;letter-spacing:-.3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;cursor:pointer;position:relative;overflow:hidden;box-shadow:0 1px 2px rgba(16,21,46,.05)}
 .card:hover{border-color:var(--accent)}
-.card h3{margin-bottom:4px}
-.card .meta{color:var(--muted);font-size:12px}
-.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;background:var(--panel2);border:1px solid var(--border);margin-right:6px}
+.card .thumb{height:130px;background:var(--thumb)}
+.card .body{padding:10px 14px 12px;display:flex;align-items:flex-start;gap:8px}
+.card .body .txt{flex:1;min-width:0}
+.card h3{font-size:14px;font-weight:700;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .meta{color:var(--muted);font-size:11px}
+.card .badges{margin-top:6px}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:10px;background:var(--panel2);border:1px solid var(--border);margin-right:4px;color:var(--muted)}
 .badge.ok{color:var(--green);border-color:var(--green)}
 .badge.warn{color:var(--yellow);border-color:var(--yellow)}
-.card .menu{position:absolute;top:10px;right:10px}
-.card .menu select{font-size:12px;padding:4px 6px}
-.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+.card .menu{flex:none}
+.card .menu select{font-size:12px;padding:2px 4px;border:none;background:transparent;cursor:pointer;font-size:16px;color:var(--muted)}
+.recents{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.recents .card .thumb{height:110px}
+.modal-bg{position:fixed;inset:0;background:rgba(13,19,48,.45);display:none;align-items:center;justify-content:center;z-index:50}
 .modal-bg.open{display:flex}
-.modal{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px;width:420px;max-width:92vw}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px;width:420px;max-width:92vw;box-shadow:0 12px 40px rgba(13,19,48,.18)}
 .modal h2{margin-bottom:16px;font-size:16px}
 .modal label{display:block;margin:12px 0 4px;color:var(--muted);font-size:12px}
 .modal .row{display:flex;gap:8px;margin-top:20px;justify-content:flex-end}
 .empty{color:var(--muted);text-align:center;padding:60px 0}
-.toast{position:fixed;bottom:20px;right:20px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 16px;display:none;z-index:60}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;display:none;z-index:60}
+@media(max-width:900px){.recents{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
-    <span class="brand">CueFlow</span>
-    <h1>I miei progetti</h1>
+    <span class="brand">
+        <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3C10.6 3 3 10.6 3 20s7.6 17 17 17c5.9 0 11.2-3 14.2-7.6l-5.5-3.2c-1.9 3-5.1 4.8-8.7 4.8-6 0-10.9-4.9-10.9-11S14 9.1 20 9.1c3.6 0 6.8 1.8 8.7 4.8l5.5-3.2C31.2 6 25.9 3 20 3z" fill="#0d1330"/><path d="M18.5 14.5v11l9.5-5.5z" fill="#0057ff"/></svg>
+        <span><span class="cue">Cue</span><span class="flow">Flow</span></span>
+    </span>
     <div class="spacer"></div>
     <input id="search" placeholder="Cerca progetto…" oninput="render()">
-    <button class="primary" onclick="openCreate()">+ Nuovo progetto</button>
-    <button onclick="importProject()">Importa</button>
+    <button class="primary iconbtn" onclick="openCreate()" title="Nuovo progetto" style="font-size:24px;font-weight:700;line-height:0">+</button>
+    <button class="iconbtn" onclick="importProject()" title="Importa progetto" style="font-size:15px">⤓</button>
 </header>
 <main>
+    <div id="recentsWrap" style="display:none">
+        <div id="recents" class="recents"></div>
+    </div>
+    <h2 class="section">i tuoi progetti</h2>
     <div id="grid" class="grid"></div>
-    <div id="empty" class="empty" style="display:none">Nessun progetto. Creane uno nuovo per iniziare.</div>
+    <div id="empty" class="empty" style="display:none">Nessun progetto. Creane uno nuovo con il pulsante +.</div>
 </main>
 
 <div id="modal" class="modal-bg"><div class="modal">
@@ -79,25 +96,34 @@ let PROJECTS = <?= json_encode(array_map(function($p){
 const $=s=>document.querySelector(s);
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)}
 async function api(url,opt){const r=await fetch(url,opt?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(opt)}:undefined);return r.json()}
+function cardHtml(p){
+    const badges=[];
+    if(p.archived)badges.push('<span class="badge">archiviato</span>');
+    else badges.push(`<span class="badge">${esc(p.stato)}</span>`);
+    badges.push(`<span class="badge">${p.scene_count} scene</span>`);
+    return `<div class="card" onclick="if(event.target.tagName!=='SELECT'&&!event.target.closest('.menu'))location.href='/project?id=${p.id}&page=scaletta'">
+        <div class="thumb"></div>
+        <div class="body">
+            <div class="txt">
+                <h3>${esc(p.nome)}</h3>
+                <div class="meta">${esc(p.descrizione||'varie informazioni')} • ${esc((p.updated_at||'').slice(0,10))}</div>
+                <div class="badges">${badges.join('')}</div>
+            </div>
+            <div class="menu"><select onchange="projectAction(${p.id},this.value);this.value=''">
+                <option value="">⋮</option><option value="open">Apri</option>
+                <option value="rename">Rinomina</option><option value="duplicate">Duplica</option>
+                <option value="archive">${p.archived?'Ripristina':'Archivia'}</option>
+                <option value="delete">Elimina</option></select></div>
+        </div></div>`;
+}
 function render(){
     const q=($('#search').value||'').toLowerCase();
     const list=PROJECTS.filter(p=>p.nome.toLowerCase().includes(q));
     $('#empty').style.display=list.length?'none':'block';
-    $('#grid').innerHTML=list.map(p=>{
-        const badges=[];
-        if(p.archived)badges.push('<span class="badge">archiviato</span>');
-        else badges.push(`<span class="badge">${esc(p.stato)}</span>`);
-        badges.push(`<span class="badge">${p.scene_count} scene</span>`);
-        return `<div class="card" onclick="if(event.target.tagName!=='SELECT')location.href='/project?id=${p.id}&page=scaletta'">
-            <div class="menu"><select onchange="projectAction(${p.id},this.value);this.value=''">
-                <option value="">⋯</option><option value="open">Apri</option>
-                <option value="rename">Rinomina</option><option value="duplicate">Duplica</option>
-                <option value="archive">${p.archived?'Ripristina':'Archivia'}</option>
-                <option value="delete">Elimina</option></select></div>
-            <h3>${esc(p.nome)}</h3>
-            <div class="meta">${esc(p.descrizione||'')}<br>Modificato: ${esc(p.updated_at||'')}</div>
-            <div style="margin-top:8px">${badges.join('')}</div></div>`;
-    }).join('');
+    $('#grid').innerHTML=list.map(cardHtml).join('');
+    const rec=[...PROJECTS].filter(p=>!p.archived).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at))).slice(0,3);
+    $('#recentsWrap').style.display=(!q&&rec.length)?'block':'none';
+    $('#recents').innerHTML=rec.map(cardHtml).join('');
 }
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function openCreate(){$('#modalTitle').textContent='Nuovo progetto';$('#fNome').value='';$('#fDesc').value='';$('#fScreens').value='Schermo 1';$('#modal').classList.add('open')}

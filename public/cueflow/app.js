@@ -785,16 +785,16 @@ async function initRegia() {
     ${SIM ? '<div class="card" style="border-color:var(--yellow);margin-bottom:12px;color:var(--yellow)">⚠ MODALITÀ SIMULAZIONE — la Scaletta scorre senza inviare nulla alle uscite reali</div>' : ''}
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
         <button id="btnStart" class="primary" onclick="regStart()">${SIM ? '▶ Avvia simulazione' : '▶ Avvia'}</button>
-        <button id="btnPause" onclick="regCmd('pause')">⏸ Pausa</button>
-        <button id="btnResume" class="hidden" onclick="regCmd('resume')">⏵ Riprendi</button>
-        <button id="btnProsegui" class="hidden" onclick="regCmd('prosegui')">⏭ Prosegui</button>
-        <button id="btnBlack" onclick="regCmd('black_screen',{on:!REG?.black_screen})">⬛ Black Screen</button>
+        <button id="btnPause" style="background:var(--orange);border-color:var(--orange);color:#1a1000;font-weight:700" onclick="regCmd('pause')">⏸ Pausa</button>
+        <button id="btnResume" class="hidden" style="background:var(--orange);border-color:var(--orange);color:#1a1000;font-weight:700" onclick="regCmd('resume')">⏵ Riprendi</button>
+        <button id="btnProsegui" class="hidden" style="background:var(--green);border-color:var(--green);color:#0a1f05;font-weight:700" onclick="regCmd('prosegui')">⏭ Prosegui</button>
+        <button id="btnBlack" style="background:#232a3f;border-color:#3a4568;color:#dfe5f2;font-weight:600" onclick="regCmd('black_screen',{on:!REG?.black_screen})">⬛ Black Screen</button>
         <button id="btnStop" class="danger" onclick="regStop()">■ Stop</button>
         <div class="spacer" style="flex:1"></div>
         <span id="regPos" style="font-variant-numeric:tabular-nums;color:var(--muted)"></span>
     </div>
     <div style="display:grid;grid-template-columns:230px 1fr 300px;gap:12px;min-height:0">
-        <div class="card" style="padding:10px;overflow:auto"><h3 style="font-size:13px;margin-bottom:8px">Scene</h3><div id="regScenes"></div></div>
+        <div class="card" style="padding:10px;overflow:auto"><h3 style="font-size:14px;margin-bottom:8px;font-weight:700">scene</h3><div id="regScenes"></div></div>
         <div>
             <div id="regScreens" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px"></div>
             <div id="regCtx" style="margin-top:10px"></div>
@@ -808,7 +808,7 @@ async function initRegia() {
             <div id="regPanel" style="flex:1;overflow:auto;font-size:13px"></div>
         </div>
     </div>
-    <div class="card" style="margin-top:12px;padding:10px"><h3 style="font-size:13px;margin-bottom:8px">Scaletta</h3><div id="regTimeline" style="position:relative;height:120px;overflow:hidden"></div></div>`;
+    <div class="card" style="margin-top:12px;padding:10px"><h3 style="font-size:14px;margin-bottom:8px;font-weight:700">timeline</h3><div id="regTimeline" style="position:relative;height:120px;overflow:hidden"></div></div>`;
     REG = { tab: 'notes' };
     await regPoll();
     REG_TIMER = setInterval(regPoll, 800);
@@ -845,12 +845,13 @@ function renderRegia(st) {
     const runningScenes = (st.runs || []).filter(r => r.kind === 'scene').map(r => r.scene_id);
     $('#regScenes').innerHTML = CF.scenes.map(s => {
         const active = runningScenes.includes(s.id);
-        const stt = active ? '<span class="badge ok">in esecuzione</span>' : '';
+        const stt = active ? '<span style="font-size:10px;font-weight:700;background:rgba(0,0,0,.25);border-radius:8px;padding:1px 6px">in esecuzione</span>' : '';
         const screensUsed = [...new Set((s.items || []).map(i => i.screen_id).filter(Boolean))]
             .map(id => CF.screens.find(x => x.id == id)?.nome || '#' + id).join(', ') || '—';
         const hasAudio = (s.items || []).some(i => i.tipo === 'audio' || (i.tipo === 'video' && i.config?.use_embedded_audio));
-        return `<button class="small" style="display:block;width:100%;text-align:left;margin-bottom:6px;${active ? 'border-color:var(--green)' : ''}" onclick="regSceneStart(${s.id})">
-            ▶ ${esc(s.nome)} ${stt}<div style="font-size:10px;color:var(--muted)">${s.items?.length || 0} contenuti • ${esc(screensUsed)}${hasAudio ? ' • 🔊' : ''} • ${s.durata ? fmtT(s.durata) : 'durata n.d.'}</div></button>`;
+        const bg = s.colore || '#3d8bfd';
+        return `<button class="small regscene" style="display:block;width:100%;text-align:left;margin-bottom:6px;background:${bg};border-color:rgba(0,0,0,.35);color:#0d0d0d;border-radius:8px;padding:7px 10px;${active ? 'outline:2px solid #fff;outline-offset:1px' : ''}" onclick="regSceneStart(${s.id})">
+            <b style="font-size:13px">▶ ${esc(s.nome)}</b> ${stt}<div style="font-size:10px;font-family:ui-monospace,monospace;color:rgba(0,0,0,.75);margin-top:2px">${s.items?.length || 0} contenuti • ${esc(screensUsed)}${hasAudio ? ' • audio' : ''} • ${s.durata ? fmtT(s.durata) : 'durata n.d.'}</div></button>`;
     }).join('');
     // screens
     $('#regScreens').innerHTML = (st.screens || []).map(sc => {
