@@ -204,9 +204,16 @@ class CueflowApiController extends ApiController
         if (in_array($exec['scaletta_stato'] ?? 'ferma', ['esecuzione', 'pausa'], true)) {
             $this->error('Impossibile modificare una scena mentre la Scaletta è in esecuzione o in pausa', 409);
         }
+        $metadata = $d['scene'] ?? null;
+        if ($metadata !== null && (!is_array($metadata) || trim((string)($metadata['nome'] ?? '')) === '')) {
+            $this->error('Nome scena obbligatorio');
+        }
         $m = new Scene($this->db);
         $this->db->beginTransaction();
         try {
+            if ($metadata !== null) {
+                $m->update($sceneId, ['nome' => trim((string)$metadata['nome']), 'descrizione' => $metadata['descrizione'] ?? '']);
+            }
             $this->db->prepare('DELETE FROM scene_items WHERE scene_id = ?')->execute([$sceneId]);
             foreach (($d['items'] ?? []) as $it) {
                 unset($it['id'], $it['created_at'], $it['updated_at'], $it['_state'], $it['_eff_inizio']);
@@ -560,7 +567,21 @@ class CueflowApiController extends ApiController
     {
         $pid = (int)($_GET['project_id'] ?? 0);
         $tipo = $_GET['tipo'] ?? null;
-        $this->json(['ok' => true, 'data' => (new EventLog($this->db))->forProject($pid, $tipo ?: null)]);
+        $log = new EventLog($this->db);
+        $data = !empty($_GET['performance']) ? $log->forLatestPerformance($pid) : $log->forProject($pid, $tipo ?: null);
+        $this->json(['ok' => true, 'data' => $data]);
+    }
+
+    public function logError(): void
+    {
+        $d = $this->getJsonInput();
+        $projectId = (int)($d['project_id'] ?? 0);
+        $message = trim((string)($d['message'] ?? ''));
+        if (!$message || !(new Project($this->db))->find($projectId)) {
+            $this->error('Evento non valido', 400);
+        }
+        (new EventLog($this->db))->log($projectId, 'errore', mb_substr($message, 0, 500));
+        $this->json(['ok' => true]);
     }
 
     public function logClear(): void

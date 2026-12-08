@@ -58,6 +58,8 @@ button svg{vertical-align:-2px}
 .empty{color:var(--muted);text-align:center;padding:60px 0}
 .toast{position:fixed;bottom:20px;right:20px;background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;display:none;z-index:60}
 @media(max-width:900px){.recents{grid-template-columns:1fr}}
+.drop button{display:inline-flex;align-items:center;justify-content:center;padding:8px;background:transparent;color:#18213a;border:0;cursor:pointer}.drop button:hover{background:#e8eef5}
+.cue-dialog-layer{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,8,20,.72)}.cue-dialog{width:min(440px,100%);padding:22px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35)}.cue-dialog h2{font-size:17px;margin:0 0 8px}.cue-dialog p{color:var(--muted);font-size:13px;margin:0 0 14px;white-space:pre-wrap}.cue-dialog-input input,.cue-dialog-input select{width:100%;margin-bottom:8px}.cue-dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 </style>
 </head>
 <body>
@@ -75,7 +77,7 @@ button svg{vertical-align:-2px}
     <div id="recentsWrap" style="display:none">
         <div id="recents" class="recents"></div>
     </div>
-    <h2 class="section">i tuoi progetti</h2>
+    <h2 class="section">I tuoi progetti</h2>
     <div id="grid" class="grid"></div>
     <div id="empty" class="empty" style="display:none">Nessun progetto. Creane uno nuovo con il pulsante +.</div>
 </main>
@@ -93,6 +95,7 @@ button svg{vertical-align:-2px}
 </div></div>
 <div id="toast" class="toast"></div>
 
+<script src="/cueflow/dialogs.js?v=<?= (int)filemtime(__DIR__ . '/../../../public/cueflow/dialogs.js') ?>"></script>
 <script>
 let PROJECTS = <?= json_encode(array_map(function($p){
     return [
@@ -116,13 +119,13 @@ function cardHtml(p){
                 <div class="meta">${esc(p.descrizione||'varie informazioni')} • ${esc((p.updated_at||'').slice(0,10))}</div>
                 <div class="badges">${badges.join('')}</div>
             </div>
-            <div class="menu"><button class="kebab" onclick="toggleMenu(event,${p.id})"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
+            <div class="menu"><button class="kebab" onclick="toggleMenu(event,${p.id})" title="Azioni progetto" aria-label="Azioni progetto"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>
                 <div class="drop" id="drop-${p.id}">
-                    <div onclick="projectAction(${p.id},'open')">Apri</div>
-                    <div onclick="projectAction(${p.id},'rename')">Rinomina</div>
-                    <div onclick="projectAction(${p.id},'duplicate')">Duplica</div>
-                    <div onclick="projectAction(${p.id},'archive')">${p.archived?'Ripristina':'Archivia'}</div>
-                    <div onclick="projectAction(${p.id},'delete')">Elimina</div>
+                    <button onclick="projectAction(${p.id},'open')" title="Apri" aria-label="Apri"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6l2 3h8v12H4z"/></svg></button>
+                    <button onclick="projectAction(${p.id},'rename')" title="Rinomina" aria-label="Rinomina"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg></button>
+                    <button onclick="projectAction(${p.id},'duplicate')" title="Duplica" aria-label="Duplica"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button>
+                    <button onclick="projectAction(${p.id},'archive')" title="${p.archived?'Ripristina':'Archivia'}" aria-label="${p.archived?'Ripristina':'Archivia'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18v4H3zM5 8v12h14V8M9 12h6"/></svg></button>
+                    <button onclick="projectAction(${p.id},'delete')" title="Elimina" aria-label="Elimina"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M5 6l1 14h12l1-14M9 6V3h6v3M10 10v6M14 10v6"/></svg></button>
                 </div></div>
         </div></div>`;
 }
@@ -153,10 +156,10 @@ async function saveProject(){
 async function projectAction(id,act){
     const p=PROJECTS.find(x=>x.id===id);if(!p||!act)return;
     if(act==='open')location.href='/project?id='+id+'&page=scaletta';
-    else if(act==='rename'){const n=prompt('Nuovo nome',p.nome);if(n){await api('/api/cueflow/project/update',{id,nome:n});p.nome=n;render()}}
+    else if(act==='rename'){const n=await cueDialog({title:'Rinomina progetto',value:p.nome,confirmLabel:'Salva'});if(n){await api('/api/cueflow/project/update',{id,nome:n});p.nome=n;render()}}
     else if(act==='duplicate'){const r=await api('/api/cueflow/project/duplicate',{id});if(r.ok){toast('Progetto duplicato');location.reload()}else toast(r.error||'Errore')}
     else if(act==='archive'){await api('/api/cueflow/project/update',{id,archived:p.archived?0:1});p.archived=p.archived?0:1;render()}
-    else if(act==='delete'){if(confirm('Eliminare «'+p.nome+'»? L\'operazione non è reversibile.')){await api('/api/cueflow/project/delete',{id});PROJECTS=PROJECTS.filter(x=>x.id!==id);render()}}
+    else if(act==='delete'){if(await cueDialog({title:'Elimina progetto',message:'Eliminare «'+p.nome+'»? L’operazione non è reversibile.',danger:true,confirmLabel:'Elimina'})){await api('/api/cueflow/project/delete',{id});PROJECTS=PROJECTS.filter(x=>x.id!==id);render()}}
 }
 function importProject(){toast('Importazione progetti: in arrivo (fase 3)')}
 render();

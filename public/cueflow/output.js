@@ -133,15 +133,15 @@ function render() {
     const sc = occupantFor(st);
     if (!sc) return;
     const occ = sc.occupant;
-    const blackout = !!sc.blackout || (st.black_screen && sc.include_black_screen !== false && !(settings().regole || {}).oscura_gobbo && isGobboOcc(occ));
-    const globalBlack = st.black_screen && sc.include_black_screen !== false && !isGobboOcc(occ);
+    const hideGobbo = !!(settings().regole || {}).oscura_gobbo;
+    const globalBlack = st.black_screen && sc.include_black_screen !== false && (!isGobboOcc(occ) || hideGobbo);
 
     // badge di stato
     $('#badge').textContent = [sc.nome, occ ? (occ.label || occ.item_tipo) : ''].filter(Boolean).join(' — ');
     $('#status').textContent = st.scaletta_stato + (st.simulazione ? ' • SIM' : '');
 
     // black screen: il gobbo non viene oscurato (salvo impostazione)
-    const hideForBlack = globalBlack || (sc.blackout && !isGobboOcc(occ));
+    const hideForBlack = globalBlack || (sc.blackout && (!isGobboOcc(occ) || hideGobbo));
     if (hideForBlack) {
         if (LAST_SIG !== '__black__') { setStage('<div id="black"></div>', '__black__'); }
         renderOverlayGobbo(st);
@@ -283,7 +283,10 @@ function renderOverlayGobbo(st) {
     const g = st.gobbo?.occupant;
     let box = $('#gobboOverlay');
     const mode = g?.config?.mode || 'overlay';
-    const active = g && mode !== 'fullscreen' && !g.hidden;
+    const sc = occupantFor(st);
+    const hideGobbo = !!(settings().regole || {}).oscura_gobbo;
+    const blacked = !!sc && (sc.blackout || (st.black_screen && sc.include_black_screen !== false));
+    const active = g && mode !== 'fullscreen' && !g.hidden && !(hideGobbo && blacked);
     if (!active) { if (box) box.remove(); return; }
     if (!box) {
         box = document.createElement('div');

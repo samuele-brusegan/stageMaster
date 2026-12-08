@@ -58,9 +58,9 @@ class Scaletta
             (float)($data['inizio_sec'] ?? 0),
             isset($data['durata_sec']) && $data['durata_sec'] !== '' ? (float)$data['durata_sec'] : null,
             isset($data['config']) ? (is_string($data['config']) ? $data['config'] : json_encode($data['config'], JSON_UNESCAPED_UNICODE)) : null,
-            in_array($data['priorita'] ?? 'normale', ['normale', 'alta'], true) ? $data['priorita'] : 'normale',
+            in_array($data['priorita'] ?? 'normale', ['normale', 'alta'], true) ? ($data['priorita'] ?? 'normale') : 'normale',
             isset($data['validita_sec']) && $data['validita_sec'] !== '' ? (float)$data['validita_sec'] : null,
-            in_array($data['ripresa'] ?? 'esegui', self::RIPRESE, true) ? $data['ripresa'] : 'esegui',
+            in_array($data['ripresa'] ?? 'esegui', self::RIPRESE, true) ? ($data['ripresa'] ?? 'esegui') : 'esegui',
             (int)($data['ordine'] ?? $nextOrdine),
         ]);
         return (int)$this->db->lastInsertId();

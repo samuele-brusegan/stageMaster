@@ -49,6 +49,34 @@ class EventLog
         return $rows;
     }
 
+    /** Eventi compresi tra l'ultimo avvio della scaletta e il relativo stop. */
+    public function forLatestPerformance(int $projectId, int $limit = 100): array
+    {
+        $stmt = $this->db->prepare("SELECT id FROM event_log WHERE project_id = ? AND tipo = 'comando' AND descrizione = 'Avvio Scaletta' ORDER BY id DESC LIMIT 1");
+        $stmt->execute([$projectId]);
+        $startId = $stmt->fetchColumn();
+        if (!$startId) {
+            return [];
+        }
+        $stmt = $this->db->prepare("SELECT id FROM event_log WHERE project_id = ? AND id > ? AND tipo = 'comando' AND descrizione = 'Stop: progetto riportato allo stato iniziale' ORDER BY id ASC LIMIT 1");
+        $stmt->execute([$projectId, $startId]);
+        $stopId = $stmt->fetchColumn();
+        $sql = 'SELECT * FROM event_log WHERE project_id = ? AND id >= ?';
+        $params = [$projectId, $startId];
+        if ($stopId !== false) {
+            $sql .= ' AND id <= ?';
+            $params[] = $stopId;
+        }
+        $sql .= ' ORDER BY id DESC LIMIT ' . max(1, (int)$limit);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$row) {
+            $row['dettagli'] = $row['dettagli'] ? json_decode($row['dettagli'], true) : null;
+        }
+        return $rows;
+    }
+
     public function clear(int $projectId): void
     {
         $this->db->prepare('DELETE FROM event_log WHERE project_id = ?')->execute([$projectId]);

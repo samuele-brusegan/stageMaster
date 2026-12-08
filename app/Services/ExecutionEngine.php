@@ -95,6 +95,11 @@ class ExecutionEngine
             return ['ok' => false, 'error' => 'Nessuna pausa manuale da superare'];
         }
         $rt['waiting_manual_pause'] = false;
+        if (isset($rt['sequence']['previous_black'])) {
+            $rt['black_screen'] = (bool)$rt['sequence']['previous_black'];
+            unset($rt['sequence']['previous_black']);
+            $rt['sequence']['index']++;
+        }
         $rt['last_tick'] = microtime(true);
         $this->exec->save($projectId, $rt);
         $this->log->log($projectId, 'comando', 'Prosegui dopo pausa manuale');
@@ -104,6 +109,9 @@ class ExecutionEngine
     public function blackScreen(int $projectId, bool $on): array
     {
         $rt = $this->exec->runtime($projectId);
+        if (!$on && (isset($rt['sequence']['pause_left']) || (!empty($rt['waiting_manual_pause']) && isset($rt['sequence']['previous_black'])))) {
+            return ['ok' => false, 'error' => 'Lo schermo nero resta attivo durante la pausa tra scene.'];
+        }
         $rt['black_screen'] = $on;
         $this->exec->save($projectId, $rt);
         $this->log->log($projectId, 'comando', $on ? 'Black Screen attivato' : 'Black Screen disattivato');
@@ -134,6 +142,19 @@ class ExecutionEngine
         $rt = $this->exec->runtime($projectId);
         if (($rt['scaletta_stato'] ?? '') === 'pausa') {
             return ['ok' => false, 'error' => 'Avvio non consentito durante la pausa globale'];
+        }
+        if (isset($rt['sequence']['pause_left']) || (!empty($rt['waiting_manual_pause']) && isset($rt['sequence']['previous_black']))) {
+            return ['ok' => false, 'error' => 'Attendi la fine della pausa tra scene prima di avviare una scena.'];
+        }
+        if (isset($rt['sequence'])) {
+            foreach (($rt['runs'] ?? []) as $run) {
+                if (($run['kind'] ?? '') === 'scene' && ($run['state'] ?? '') === 'running') {
+                    return ['ok' => false, 'error' => 'Una scena è già in esecuzione. Interrompila prima di avviarne un’altra.'];
+                }
+            }
+        }
+        if (($rt['scaletta_stato'] ?? 'ferma') !== 'esecuzione') {
+            return ['ok' => false, 'error' => 'Avvia prima la scaletta dalla regia.'];
         }
         // Una scena ha una sola esecuzione per volta (6.3.6)
         foreach (($rt['runs'] ?? []) as $run) {
@@ -238,7 +259,7 @@ class ExecutionEngine
     public function audioSet(int $projectId, ?float $volume = null, ?bool $muted = null): array
     {
         $rt = $this->exec->runtime($projectId);
-        $rt['audio_ctrl'] ??= ['volume' => 1.0, 'muted' => false];
+        $rt['audio_ctrl'] ??= $this->defaultAudioControl($projectId);
         if ($volume !== null) {
             $rt['audio_ctrl']['volume'] = max(0.0, min(1.0, $volume));
         }
@@ -323,6 +344,11 @@ class ExecutionEngine
         return $this->settingsCache[$projectId];
     }
 
+    private function defaultAudioControl(int $projectId): array
+    {
+        return ['volume' => max(0.0, min(1.0, (float)($this->settings($projectId)['audio']['volume'] ?? 1.0))), 'muted' => false];
+    }
+
     /** Oscura un singolo schermo (par. 21.4). */
     public function toggleScreenBlackout(int $projectId, int $screenId, bool $on): array
     {
@@ -384,7 +410,12 @@ class ExecutionEngine
             $rt['position'] = $position;
 
             // 1) attiva elementi della scaletta il cui avvio effettivo è maturo
-            $this->fireScaletta($projectId, $rt, $position);
+            $sequenceItems = (new Scaletta($this->db))->forProject($projectId);
+            if ($sequenceItems && count(array_filter($sequenceItems, static fn($item) => !empty($item['config']['sequenza']))) === count($sequenceItems)) {
+                $this->fireSequence($projectId, $rt, $sequenceItems, $dt);
+            } else {
+                $this->fireScaletta($projectId, $rt, $position);
+            }
 
             // 2) fai avanzare le run attive e attiva gli item di scena maturi
             $this->advanceRuns($projectId, $rt, $dt);
@@ -402,13 +433,64 @@ class ExecutionEngine
         // sincronizza colonna posizione e flag (save() li estrae dal JSON)
         $rt['posizione_sec'] = $position;
         $rt['scaletta_stato'] = $stato;
-        $rt['black_screen'] = (bool)($row['black_screen'] ?? false);
+        $rt['black_screen'] = (bool)($rt['black_screen'] ?? ($row['black_screen'] ?? false));
         $this->exec->save($projectId, $rt);
 
         return $this->snapshot($projectId, $rt);
     }
 
     // ---------- internals ----------
+
+    /** Sequenza esplicita: una scena alla volta, con pause nere tra le scene. */
+    private function fireSequence(int $projectId, array &$rt, array $items, float $dt): void
+    {
+        $seq = &$rt['sequence'];
+        $seq ??= ['index' => 0];
+        if (!empty($seq['finished'])) return;
+        foreach ($rt['runs'] ?? [] as $run) {
+            if (($run['kind'] ?? '') === 'scene' && in_array($run['state'] ?? '', ['running', 'waiting', 'suspended'], true)) return;
+        }
+        if (isset($seq['pause_left'])) {
+            $seq['pause_left'] -= $dt;
+            if ($seq['pause_left'] > 0) return;
+            unset($seq['pause_left']);
+            $rt['black_screen'] = (bool)($seq['previous_black'] ?? false);
+            unset($seq['previous_black']);
+            $seq['index']++;
+        }
+        $item = $items[$seq['index']] ?? null;
+        if (!$item) {
+            $seq['finished'] = true;
+            $this->log->log($projectId, 'fine', 'Scaletta terminata');
+            return;
+        }
+        if (in_array($item['tipo'], ['delay', 'manual_pause'], true)) {
+            $seq['previous_black'] = (bool)($rt['black_screen'] ?? false);
+            $rt['black_screen'] = true;
+            if ($item['tipo'] === 'manual_pause') {
+                $rt['waiting_manual_pause'] = true;
+                $this->log->log($projectId, 'comando', 'Pausa tra scene: attendere Prosegui');
+            } else {
+                $seq['pause_left'] = max(0.0, (float)($item['durata_sec'] ?? 0));
+                $this->log->log($projectId, 'comando', 'Pausa tra scene con schermo nero');
+            }
+            return;
+        }
+        $scene = (new Scene($this->db))->find((int)($item['scene_id'] ?? 0));
+        if (!$scene || (int)$scene['project_id'] !== $projectId) {
+            $this->log->log($projectId, 'avviso', 'Scena della scaletta non trovata');
+            $seq['index']++;
+            return;
+        }
+        $id = (int)$item['id'];
+        $rt['runs']['scal_' . $id] = [
+            'kind' => 'scene', 'scene_id' => (int)$scene['id'], 'scaletta_item_id' => $id,
+            'level' => 2, 'priorita' => 'normale', 'ripresa' => 'esegui', 'scheduled_pos' => (float)($rt['position'] ?? 0),
+            'state' => 'running', 'scene_pos' => 0.0, 'items' => [], 'label' => $scene['nome'],
+        ];
+        $seq['index']++;
+        $this->log->log($projectId, 'avvio', 'Avvio programmato scena «' . $scene['nome'] . '»', null, (int)$scene['id']);
+    }
 
     private function fireScaletta(int $projectId, array &$rt, float $position): void
     {
@@ -1134,8 +1216,8 @@ class ExecutionEngine
             'posizione_sec' => (float)($rt['posizione_sec'] ?? ($row['posizione_sec'] ?? 0)),
             'waiting_manual_pause' => !empty($rt['waiting_manual_pause']),
             'global_paused' => !empty($rt['global_paused']),
-            'black_screen' => (bool)($row['black_screen'] ?? false),
-            'audio_ctrl' => $rt['audio_ctrl'] ?? ['volume' => 1.0, 'muted' => false],
+            'black_screen' => (bool)($rt['black_screen'] ?? ($row['black_screen'] ?? false)),
+            'audio_ctrl' => $rt['audio_ctrl'] ?? $this->defaultAudioControl($projectId),
             'screens' => $screens,
             'audio' => [
                 'occupant' => $this->describeOccupant($audio['occupant'] ?? null),

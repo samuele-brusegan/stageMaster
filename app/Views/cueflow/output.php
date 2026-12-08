@@ -42,6 +42,6 @@ window.CFOUT = {
     screenId: <?= (int)$screenId ?>,
 };
 </script>
-<script src="/cueflow/output.js"></script>
+<script src="/cueflow/output.js?v=<?= (int)filemtime(__DIR__ . '/../../../public/cueflow/output.js') ?>"></script>
 </body>
 </html>

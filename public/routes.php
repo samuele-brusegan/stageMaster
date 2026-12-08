@@ -128,6 +128,7 @@ $router->add('POST', '/api/cueflow/library/register', 'CueflowApiController', 'l
 $router->add('POST', '/api/cueflow/library/delete',   'CueflowApiController', 'libraryDelete');
 $router->add('GET',  '/api/cueflow/verify',           'CueflowApiController', 'verify');
 $router->add('GET',  '/api/cueflow/log',              'CueflowApiController', 'log');
+$router->add('POST', '/api/cueflow/log/error',        'CueflowApiController', 'logError');
 $router->add('POST', '/api/cueflow/log/clear',        'CueflowApiController', 'logClear');
 
 // ========= Media Library API =========
