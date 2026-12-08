@@ -16,7 +16,7 @@ use App\Router;
 global $router;
 
 // ========= Pages =========
-$router->add('GET', '/',          'Controller', 'index');
+$router->add('GET', '/',          'CueflowController', 'home');
 $router->add('GET', '/dashboard', 'Controller', 'dashboard');
 $router->add('GET', '/projector', 'Controller', 'projector');
 $router->add('GET', '/admin',     'Controller', 'admin');

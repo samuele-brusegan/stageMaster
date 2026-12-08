@@ -5,7 +5,7 @@ test.describe('Homepage', () => {
     await page.goto('/');
     
     // Check that page loads without errors
-    await expect(page).toHaveTitle(/Dashboard/);
+    await expect(page).toHaveTitle(/CueFlow/);
   });
 
   test('should have navigation elements', async ({ page }) => {
