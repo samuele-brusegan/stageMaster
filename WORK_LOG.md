@@ -16,3 +16,13 @@
 - Il sistema utilizza il pattern **Polling/Update** tramite la tabella `player_state`. 
 - Il Proiettore e il Gobbo inviano aggiornamenti sul loro stato (playing/paused/stopped) e sul media corrente.
 - La Dashboard interroga periodicamente queste API per mostrare lo stato live all'operatore.
+
+## CueFlow — riscrittura dominio (2026-05)
+
+- Nuovo dominio `App\Models\Cueflow` (Project, Scene, SceneItem, Scaletta, Execution, EventLog, GobboText, ProjectScreen) con tabelle dedicate in `schema_cueflow.sql` (gia' applicato a `olmos_talent`).
+- `App\Services\ExecutionEngine`: motore tick-based con 3 livelli di precedenza, priorita' normale/alta, sospensione/ripresa, code per risorsa (screen:N, audio, gobbo), finestre di validita', ripresa esegui/salta/chiedi, comandi globali (pausa, black screen, stop) e di scena (avvio manuale con ritardo, stop singolo, messaggi, blackout schermo, pausa/contenuto audio).
+- `CueflowController` (pagine `/projects`, `/project?page=`) + `CueflowApiController` (tutte le API `/api/cueflow/*`, inclusa `media` con streaming HTTP Range per le anteprime).
+- View `cueflow/home.php` + `cueflow/project.php` (shell con sidebar) e `public/cueflow/app.js` (tutte le pagine: Scaletta, Scene+editor timeline, Libreria, Schermi, Gobbo, Regia con polling 800ms, Verifica, Registro, Impostazioni).
+- Bug corretti durante il test: `foreach ($rt['x'] ?? [] as &$v)` iterava una copia (stato mai aggiornato); `Execution::runtime()` ora riporta le colonne `scaletta_stato`/`posizione_sec`/`black_screen` nel runtime per non azzerarle ai comandi.
+- `Scene::calcDuration()` reso statico e corretto: nota/ritardo non rendono la scena a durata non determinata.
+- Test: `tests/Unit/Models/Cueflow/SceneDurationTest.php` (5 test). Suite completa: 140+5 test verdi.
